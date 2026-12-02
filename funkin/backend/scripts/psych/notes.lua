@@ -1,4 +1,5 @@
 local Notes = {}
+local Reflection = require "funkin.backend.scripts.psych.reflection"
 local PsychSkin = require "funkin.backend.scripts.psych.note-skin"
 local receptorFields = {x = true, y = true, angle = true, alpha = true, visible = true, direction = true}
 local noteFields = {
@@ -102,7 +103,7 @@ local function receptor(field, index)
 				return offset + object[key] * scale
 			end
 			if key == "direction" then return 90 + object.directions.z end
-			if receptorFields[key] then return object[key] end
+			if key == "scale" or receptorFields[key] then return object[key] end
 		end,
 		__newindex = function(_, key, value)
 			if not receptorFields[key] then
@@ -152,7 +153,11 @@ function Notes.install(compat, api)
 	api.getPropertyFromGroup = function(group, index, property)
 		if not groups[group] then return get(group, index, property) end
 		local object = member(group, index)
-		if object then return object[property] end
+		if not object then return end
+		if type(property) == "string" and property:find(".", 1, true) then
+			return Reflection.readPath(object, Reflection.split(property))
+		end
+		return object[property]
 	end
 	api.setPropertyFromGroup = function(group, index, property, value)
 		if not groups[group] then return set(group, index, property, value) end
@@ -160,7 +165,11 @@ function Notes.install(compat, api)
 		-- Psych indexes group members with #group at the boundary; a miss is a no-op
 		-- in Psych, not a script failure. Out-of-range writes are dropped.
 		if not object then return false end
-		object[property] = value
+		if type(property) == "string" and property:find(".", 1, true) then
+			Reflection.writePath(object, Reflection.split(property), Reflection.coerce(value))
+		else
+			object[property] = value
+		end
 		return true
 	end
 	local getProperty = api.getProperty

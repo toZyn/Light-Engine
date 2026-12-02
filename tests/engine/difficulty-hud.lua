@@ -251,7 +251,9 @@ if originalLove then
  check('Psych audio uses the character voice suffix and combined player fallback', function()
   local Psych = require 'funkin.backend.modding.psych'
   local character = require 'funkin.backend.parser.character.psych'
-  local singer = character.parse({vocals_file = 'Lead', animations = {}})
+  local singer = character.parse({vocals_file = 'Lead', animations = {}, image = 'characters/part-a, characters/part-b'})
+  assert(singer.sprite == 'characters/part-a')
+  assert(table.concat(singer.spriteSheets, ',') == 'characters/part-a,characters/part-b')
   local getVoices = paths.getVoices
   paths.getVoices = function(song, suffix)
    assert(song == 'probe')
@@ -402,6 +404,12 @@ function onEvent(name:String, a:String, b:String) {
   ClientPrefs.data.engineCompatibility = true
   Parser.clearCache(false)
   local ok, err = xpcall(function()
+   local stageDir = 'fixture-mods/psych/stages'
+   assert(love.filesystem.createDirectory(stageDir))
+   assert(love.filesystem.write(stageDir .. '/alias-probe.lua', 'error("Psych stage loaded as native Lua")'))
+   local stage = Stage('alias-probe')
+   assert(not stage.script)
+   stage:destroy()
    local chart = assert(Parser.getChart(song, 'Hard', {strict = true}))
    assert(#chart.notes.player == 2 and chart.notes.player[1].t == 250)
    assert(chart.notes.player[2].k == 'No Animation')
@@ -484,6 +492,10 @@ function onEvent(name:String, a:String, b:String) {
    assert(state.psychVariables.timerLoops == 1 and state.members[members + 1].x == 44)
    scripts:call('update', 0.125)
    assert(state.psychVariables.timerLoops == 2 and state.members[members + 1].x == 56)
+   local scale = vars.getPropertyFromGroup('strumLineNotes', 4, 'scale.x')
+   assert(type(scale) == 'number')
+   assert(vars.setPropertyFromGroup('strumLineNotes', 4, 'scale.x', scale + 0.25))
+   assert(player.receptors[1].scale.x == scale + 0.25)
    assert(state.psychVariables.tweenFinished and player.receptors[1].x == x + 20)
    local hit = scripts:event('onNoteHit', Events.NoteHit(player, note))
    assert(hit.cancelled and note.noAnimation)

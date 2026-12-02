@@ -1,4 +1,5 @@
 local SceneJob = require "funkin.backend.scenejob"
+local Psych = require "funkin.backend.modding.psych"
 local Stage = Group:extend("Stage")
 
 function Stage:new(name)
@@ -7,7 +8,11 @@ function Stage:new(name)
 	if name == "" then return end
 
 	local path, noScript, noData = "stages/" .. name
-	if paths.exists(paths.getPath("data/" .. path .. ".lua"), "file") then
+	local scriptPath = paths.getPath("data/" .. path .. ".lua")
+	local psychRoot = Psych.root()
+	local psychLua = psychRoot and psychRoot .. path .. ".lua"
+	-- Psych.loadScripts registers this file with the Psych API.
+	if scriptPath ~= psychLua and paths.exists(scriptPath, "file") then
 		self.script = Script("data/" .. path, nil, true)
 		self.script:linkObject(self)
 		self.script:set("SCRIPT_PATH", path .. "/")
@@ -18,7 +23,8 @@ function Stage:new(name)
 			paths.async.loadBatch(list)
 		end
 	else
-		noScript = true
+		noScript = not psychRoot or not (scriptPath == psychLua
+			or paths.exists(psychRoot .. path .. ".hx", "file"))
 	end
 
 	self.data = Parser.getStage(self.name)
@@ -41,7 +47,7 @@ end
 
 function Stage:load()
 	local data = self.data or Parser.getDummyStage()
-	self.psych = require("funkin.backend.modding.psych").root() ~= nil
+	self.psych = Psych.root() ~= nil
 	self.camZoom, self.camSpeed, self.camZoomSpeed = data.cameraZoom or 0.4, self.psych and data.cameraSpeed or 1, 1
 	if self.psych then self.cameraBounds = false end
 
