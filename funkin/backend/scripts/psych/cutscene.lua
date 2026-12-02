@@ -1,5 +1,6 @@
 local Cutscene = {}
 local utf8 = require "utf8"
+local Psych = require "funkin.backend.modding.psych"
 
 local function resourceName(name)
 	assert(type(name) == "string" and name:match("^[%w_%-]+$"), "Invalid Psych cutscene name")
@@ -72,7 +73,7 @@ function Cutscene.install(compat, api)
 		name = resourceName(name)
 		local song = PlayState.SONG and PlayState.SONG.song
 		assert(song, "Psych dialogue needs an active song")
-		local key = "data/" .. paths.formatToSongPath(song) .. "/" .. name
+		local key = Psych.dataDirectory(paths.formatToSongPath(song)) .. "/" .. name
 		local data = paths.getJSON(key)
 		if type(data) ~= "table" or type(data.dialogue) ~= "table" or #data.dialogue == 0 then
 			error("Invalid Psych dialogue: " .. key .. ".json", 2)

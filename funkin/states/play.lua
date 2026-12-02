@@ -1,5 +1,6 @@
 ---@class PlayState:State
 local PlayState = State:extend("PlayState")
+local Psych = require "funkin.backend.modding.psych"
 local TimeIndex = require "funkin.backend.timeindex"
 local SceneJob = require "funkin.backend.scenejob"
 local Scene = require "funkin.backend.scene"
@@ -149,9 +150,17 @@ function PlayState:preload()
 	end
 
 	local p1, p2 = PlayState.SONG.player1, PlayState.SONG.player2
-	local playerVocals, enemyVocals =
-		getVocals(p1 or "Player", "Player"),
+	if Psych.root() then
+		if PlayState.SONG.needsVoices ~= false then
+			local player = p1 and Parser.getCharacter(p1)
+			local opponent = p2 and Parser.getCharacter(p2)
+			Psych.vocals(song, player and player.psychVocalsFile, opponent and opponent.psychVocalsFile,
+				function(name, suffix) return async.getVoices(name, suffix, nil, true) end)
+		end
+	else
+		getVocals(p1 or "Player", "Player")
 		getVocals(p2 or "Opponent", "Opponent", true)
+	end
 	if not async.getInst(song, diff, nil, true) then
 		async.getInst(song)
 	end
@@ -313,7 +322,7 @@ function PlayState:enterScene()
 
 	self.scripts = ScriptsHandler()
 	self.scripts:loadDirectory("data/scripts", "data/scripts/" .. songName, "songs/" .. songName)
-	require("funkin.backend.modding.psych").loadScripts(self, self.scripts, songName, PlayState.SONG)
+	Psych.loadScripts(self, self.scripts, songName, PlayState.SONG)
 	conductor.onTimeChange:add(function()
 		self.scripts:set("bpm", conductor.bpm)
 		self.scripts:set("crotchet", conductor.crotchet)
@@ -396,7 +405,7 @@ function PlayState:enterScene()
 		end
 	end
 
-	local psych = require("funkin.backend.modding.psych").root()
+	local psych = Psych.root()
 	if psych then
 		self.stage = self.stage or Stage(PlayState.SONG.stage)
 		self:add(self.stage)
@@ -472,26 +481,38 @@ function PlayState:enterScene()
 	end
 
 	local volume = ClientPrefs.data.vocalVolume / 100
-	local function getVocals(char, fallback, n)
-		local shortChar = char:match("^[^%-]*")
-		local file = (paths.getVoices(songName, char .. "-" .. difficulty)
-				or paths.getVoices(songName, shortChar .. "-" .. difficulty)
-				or paths.getVoices(songName, difficulty)
-				or paths.getVoices(songName, char, true)
-				or paths.getVoices(songName, shortChar, true))
-			or (fallback and paths.getVoices(songName, fallback, true) or nil)
-			or (n and paths.getVoices(songName, nil))
+	local function loadVocals(file)
 		if file then
 			local vocal = game.sound.load(file)
 			vocal.volume, vocal.looped = volume, false
 			return vocal
 		end
 	end
+	local function getVocals(char, fallback, combined)
+		local shortChar = char:match("^[^%-]*")
+		return paths.getVoices(songName, char .. "-" .. difficulty)
+			or paths.getVoices(songName, shortChar .. "-" .. difficulty)
+			or paths.getVoices(songName, difficulty)
+			or paths.getVoices(songName, char, true)
+			or paths.getVoices(songName, shortChar, true)
+			or paths.getVoices(songName, fallback, true)
+			or (combined and paths.getVoices(songName))
+	end
 
-	local p1, p2 = self.boyfriend and self.boyfriend.voiceSuffix or self.SONG.player1,
-		self.dad and self.dad.voiceSuffix or PlayState.SONG.player2
-	local playerVocals = getVocals(p1 or "Player", "Player", true)
-	local enemyVocals = getVocals(p2 or "Opponent", "Opponent") or playerVocals
+	local playerVocals, enemyVocals
+	if psych then
+		if PlayState.SONG.needsVoices ~= false then
+			local player, opponent = Psych.vocals(songName,
+				self.boyfriend and self.boyfriend.psychVocalsFile, self.dad and self.dad.psychVocalsFile)
+			playerVocals = loadVocals(player)
+			enemyVocals = loadVocals(opponent)
+		end
+	else
+		local p1 = self.boyfriend and self.boyfriend.voiceSuffix or PlayState.SONG.player1
+		local p2 = self.dad and self.dad.voiceSuffix or PlayState.SONG.player2
+		playerVocals = loadVocals(getVocals(p1 or "Player", "Player", true))
+		enemyVocals = loadVocals(getVocals(p2 or "Opponent", "Opponent")) or playerVocals
+	end
 
 	-- {field name, char, vocals, botplay, splash}
 	self.notefields = {}

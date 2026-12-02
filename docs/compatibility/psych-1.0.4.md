@@ -2,7 +2,19 @@
 
 Light Engine 0.7.0 includes compatibility improvements for Psych Engine 1.0.4 mods. Compatibility remains partial; this version does not claim to execute every Psych mod unchanged.
 
+Install an extracted mod as a folder under `mods/` and select it in Light Engine.
+Keep the original Psych folders, such as `data/`, `songs/`, `scripts/`, and
+`custom_events/`. Compatibility is enabled by default under Gameplay options.
+
 ## Included behavior
+
+- Chart and song folders resolve with their original letter case. Custom
+  difficulties can use Psych's display names, such as `Very Hard` for
+  `song-very-hard.json`. Legacy negative-lane event rows are imported as
+  events, and legacy numeric note types are decoded.
+- Split vocals use the `vocals_file` suffix from each character or the Psych
+  defaults `Voices-Player` and `Voices-Opponent`. A combined `Voices` track
+  is the player fallback. Instrumental-only charts skip vocals.
 
 - Lua keyboard/controller queries, strings, random helpers, file helpers and script enumeration.
 - Constructor globals, PlayState score/miss/hit counters and stage base character coordinates.
@@ -41,7 +53,7 @@ The implementation was checked with 36 native LÖVE 11.5 suites, 106 constructor
 
 The 0.7.0 API surface was additionally exercised through a Lua harness that boots the engine with LÖVE stubs using LuaJIT standard library semantics: every registered callback was checked for presence, and scripted scenarios covered reflection, instances, groups, tweens, timers, text, HUD, save data and note-skin selection.
 
-These checks execute isolated Psych Haxe source and a C++ zeroed-allocation probe. They do not run a complete compiled Psych executable. Complete-mod playback, physical Android touch, external storage behavior and Mali-G57 rendering have not been validated for this release.
+These checks execute isolated Psych Haxe source and a C++ zeroed-allocation probe. They do not run a complete compiled Psych executable. The native LÖVE suite also plays a synthetic mod with separate audio tracks and verifies note and custom event callbacks. Third-party mods, physical Android touch, external storage behavior and Mali-G57 rendering remain unverified.
 
 ## Structural notes
 

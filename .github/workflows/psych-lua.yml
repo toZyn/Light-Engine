@@ -13,12 +13,16 @@ on:
     paths:
       - 'tools/psych-externs/**'
       - 'tools/build_psych_lua.py'
+      - 'tools/check_psych_surface.py'
+      - 'tests/engine/psych-api-surface.lua'
       - '.github/workflows/psych-lua.yml'
   push:
     branches: [ main ]
     paths:
       - 'tools/psych-externs/**'
       - 'tools/build_psych_lua.py'
+      - 'tools/check_psych_surface.py'
+      - 'tests/engine/psych-api-surface.lua'
 
 permissions:
   contents: read
@@ -64,6 +68,9 @@ jobs:
           mkdir -p /tmp/psych
           tar -xzf /tmp/psych.tar.gz -C /tmp/psych --strip-components=1
           ls /tmp/psych/source/psychlua | head
+
+      - name: Verify the callback fixture against Psych
+        run: python3 tools/check_psych_surface.py --source /tmp/psych
 
       - name: Compile the shim
         # A failing compile is a result, not noise: the error list is the exact

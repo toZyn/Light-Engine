@@ -44,7 +44,7 @@ function ChartParse.get(song, diff)
 				return raw, path, resolved or candidate[1]
 			end
 		end
-		return paths.getJSON(foreignKey), path, foreignFile
+		return paths.getJSON(foreignKey), path, foreignFile, true
 	end
 
 	for _, p in ipairs(candidates) do
@@ -57,8 +57,8 @@ function ChartParse.get(song, diff)
 	return nil, path, paths.getPath(path .. "chart.json")
 end
 
-function ChartParse.getParser(data)
-	if type(data) ~= "table" then return vanilla end
+function ChartParse.getParser(data, psychLayout)
+	if psychLayout or type(data) ~= "table" then return vanilla end
 	if data.codenameChart then
 		return codename
 	elseif type(data.song) == "table" or (type(data.format) == "string" and data.format:match("^psych")) then

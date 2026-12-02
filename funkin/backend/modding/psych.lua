@@ -5,6 +5,28 @@ function Psych.clearDetection()
 	detected = {}
 end
 
+-- LÖVE's virtual filesystem is case-sensitive on every platform.
+local function variants(root, directory, song)
+	local result = {}
+	local fs = love.filesystem
+	local dir = root .. "data/" .. directory
+	for _, file in ipairs(fs.getDirectoryItems(dir)) do
+		local name = file:match("^(.+)%.json$")
+		if name then name = name:lower() end
+		local suffix
+		if name == song then
+			suffix = ""
+		elseif name and #name > #song + 1 and name:sub(1, #song + 1) == song .. "-" then
+			suffix = name:sub(#song + 2)
+		end
+		if suffix and fs.getInfo(dir .. "/" .. file, "file") then
+			local canonical = song .. (suffix == "" and "" or "-" .. suffix) .. ".json"
+			if not result[suffix] or file == canonical then result[suffix] = file end
+		end
+	end
+	return result
+end
+
 local function detect(root)
 	local fs = love.filesystem
 	for _, week in ipairs(fs.getDirectoryItems(root .. "weeks")) do
@@ -14,15 +36,7 @@ local function detect(root)
 	end
 
 	for _, song in ipairs(fs.getDirectoryItems(root .. "data")) do
-		local dir = root .. "data/" .. song .. "/"
-		for _, file in ipairs(fs.getDirectoryItems(dir)) do
-			local slug = song:lower()
-			local prefix = file:sub(1, #slug + 1)
-			if (file == slug .. ".json" or (prefix == slug .. "-" and file:match("%.json$")))
-				and fs.getInfo(dir .. file, "file") then
-				return true
-			end
-		end
+		if next(variants(root, song, song:lower())) then return true end
 	end
 	return false
 end
@@ -34,13 +48,18 @@ function Psych.root()
 	if detected[root] then return root end
 end
 
-local function songDirectory(root, song)
-	local dir = root .. "data/"
+local function songDirectory(root, parent, song)
+	local dir = root .. parent .. "/"
 	if love.filesystem.getInfo(dir .. song, "directory") then return song end
 	for _, name in ipairs(love.filesystem.getDirectoryItems(dir)) do
 		if name:lower() == song then return name end
 	end
 	return song
+end
+
+function Psych.dataDirectory(song)
+	local root = Psych.root()
+	return "data/" .. (root and songDirectory(root, "data", song) or song)
 end
 
 function Psych.alias(key)
@@ -54,58 +73,22 @@ function Psych.alias(key)
 	local banner = key:match("^images/menus/storymenu/weeks/(.+)$")
 	if banner then return "images/storymenu/" .. banner end
 	local slug, resource = key:match("^songs/([^/]+)/(.+)$")
-	if slug and resource ~= "events.json" then
+	if slug then
 		local root = Psych.root()
-		if root then
-			for _, name in ipairs(love.filesystem.getDirectoryItems(root .. "songs")) do
-				if name:lower() == slug then return "songs/" .. name .. "/" .. resource end
-			end
+		if not root then return end
+		if resource == "events.json" then
+			return Psych.dataDirectory(slug) .. "/events.json"
 		end
-	end
-	local song = key:match("^songs/(.+)/events%.json$")
-	if song then
-		local root = Psych.root()
-		return "data/" .. (root and songDirectory(root, song) or song) .. "/events.json"
+		local directory = songDirectory(root, "songs", slug)
+		if directory ~= slug then return "songs/" .. directory .. "/" .. resource end
 	end
 	return key:match("^data/(characters/.+)$") or key:match("^data/(stages/.+)$")
-end
-
--- Whether Psych `.lua` scripts run through Psych's own compiled code.
---
--- Off by default: the interpreter already runs these scripts, and this path is
--- newer than it is. A mod or the console can turn it on for a song.
-local runtimeEnabled = false
-function Psych.usesRuntime()
-	return runtimeEnabled == true
-end
-function Psych.setRuntimeEnabled(enabled)
-	runtimeEnabled = enabled == true
-	return runtimeEnabled
 end
 
 local function loadHScript(path, script)
 	local source, err = love.filesystem.read(path)
 	if not source then return nil, err end
 	return function() script.hscriptCall, script.hscriptHas = script._psych.loadHScript(source) end
-end
-
--- Runs a Psych `.lua` through Psych's own compiled `psychlua` code.
---
--- The engine can interpret these scripts directly, but Psych does not: it hands
--- them to FunkinLua, which registers the callback surface and then runs the
--- source. Going through Psych's code is what makes a mod see the same functions,
--- the same argument handling and the same callback names it would have in Psych.
---
--- The engine runs the loader before `configure`, and configure is where the
--- script gets its compatibility object, so a FunkinLua cannot exist yet. What
--- comes back is the chunk the engine runs afterwards.
-local function loadPsychScript(path, script)
-	local source, err = love.filesystem.read(path)
-	if not source then return nil, err end
-	local Builders = require "funkin.backend.scripts.psych.bindings"
-	local loader, why = Builders.scriptLoader(nil)
-	if not loader then return nil, why end
-	return loader(script, source)
 end
 
 function Psych.loadScripts(state, handler, song, chart)
@@ -130,19 +113,14 @@ function Psych.loadScripts(state, handler, song, chart)
 			instance.psychValues = globals.initial(state, chart, root .. file)
 			for key, value in pairs(instance.psychValues) do instance:set(key, value) end
 			instance._psych = require("funkin.backend.scripts.compat").new(state, instance, true)
-		end, file:match("%.hx$") and loadHScript
-			-- Opt-in while the Psych runtime is still being brought up: the engine's
-			-- own interpreter is what loads these scripts today, and routing every
-			-- mod through the new path before it is proven would regress them all.
-			-- `config.psychRuntime` selects Psych's own code instead.
-			or (file:match("%.lua$") and Psych.usesRuntime() and loadPsychScript or nil))
+		end, file:match("%.hx$") and loadHScript or nil)
 		loading[file] = nil
 		if script.closed then return end
 		loaded[file] = script
 		handler:add(script)
 		return script, true
 	end
-	for _, dir in ipairs({"scripts", "data/" .. songDirectory(root, song)}) do
+	for _, dir in ipairs({"scripts", Psych.dataDirectory(song)}) do
 		for _, name in ipairs(love.filesystem.getDirectoryItems(root .. dir)) do
 			if name:match("%.lua$") or name:match("%.hx$") then load(dir .. "/" .. name) end
 		end
@@ -173,17 +151,31 @@ function Psych.loadScripts(state, handler, song, chart)
 	end
 end
 
+function Psych.difficultyKey(name)
+	return (name or ""):gsub("[~&;:<>#%s]", "-"):gsub([=[[.,'"%%?!]]=], ""):lower()
+end
+
+function Psych.vocals(song, playerSuffix, opponentSuffix, getVoices)
+	getVoices = getVoices or paths.getVoices
+	local player = getVoices(song, playerSuffix or "Player") or getVoices(song)
+	return player, getVoices(song, opponentSuffix or "Opponent")
+end
+
 function Psych.chart(song, difficulty)
 	local root = Psych.root()
 	if not root then return end
-	local suffix = difficulty ~= "" and difficulty ~= "normal" and "-" .. difficulty or ""
-	local key = "data/" .. songDirectory(root, song) .. "/" .. song .. suffix
-	local file = root .. key .. ".json"
-	if love.filesystem.getInfo(file, "file") then return key, file end
-	if suffix == "" then
-		key = key .. "-normal"
-		file = root .. key .. ".json"
-		if love.filesystem.getInfo(file, "file") then return key, file end
+	local directory = songDirectory(root, "data", song)
+	local diff = Psych.difficultyKey(difficulty)
+	local charts = variants(root, directory, song)
+	local file
+	if diff == "" or diff == "normal" then
+		file = charts[""] or charts.normal
+	else
+		file = charts[diff] or charts[(difficulty or ""):lower()]
+	end
+	if file then
+		local key = "data/" .. directory .. "/" .. file:sub(1, -6)
+		return key, root .. key .. ".json"
 	end
 end
 
@@ -191,15 +183,13 @@ function Psych.difficulties(song)
 	local result = {}
 	local root = Psych.root()
 	if not root then return result end
-	local dir = root .. "data/" .. songDirectory(root, song)
-	for _, file in ipairs(love.filesystem.getDirectoryItems(dir)) do
-		local name = file:match("^(.+)%.json$")
-		if name == song or name == song .. "-normal" then
-			result[#result + 1] = "Normal"
-		elseif name and name:sub(1, #song + 1) == song .. "-" then
-			result[#result + 1] = name:sub(#song + 2)
-		end
+	local directory = songDirectory(root, "data", song)
+	local charts = variants(root, directory, song)
+	if charts[""] or charts.normal then result[#result + 1] = "Normal" end
+	for suffix in pairs(charts) do
+		if suffix ~= "" and suffix ~= "normal" then result[#result + 1] = suffix end
 	end
+	table.sort(result)
 	return result
 end
 

@@ -8,7 +8,7 @@ keeps this project honest -- a function we forget to implement is a callback
 that dies with "attempt to call a nil value" in the middle of a song.
 
 Usage:
-    tools/check_psych_surface.py                 # report, exit 1 if incomplete
+    tools/check_psych_surface.py                 # verify the checked-in fixture
     tools/check_psych_surface.py --write         # regenerate the Lua fixture
     tools/check_psych_surface.py --source DIR    # use a local Psych checkout
 """
@@ -67,7 +67,7 @@ def collect(source_dir: str | None) -> list[str]:
     return sorted(names)
 
 
-def write_fixture(names: list[str]) -> None:
+def render_fixture(names: list[str]) -> str:
     lines = [
         f"-- Generated from {REPO} {REF} {PSYCHLUA}/*.hx.",
         "-- Every name below is registered with Lua_helper.add_callback in Psych itself,",
@@ -77,8 +77,7 @@ def write_fixture(names: list[str]) -> None:
     ]
     lines += [f'\t"{name}",' for name in names]
     lines.append("}")
-    with open(FIXTURE, "w", encoding="utf-8", newline="\n") as handle:
-        handle.write("\n".join(lines) + "\n")
+    return "\n".join(lines) + "\n"
 
 
 def main() -> int:
@@ -98,9 +97,17 @@ def main() -> int:
         return 2
 
     print(f"Psych {REF} registers {len(names)} Lua callbacks")
+    expected = render_fixture(names)
     if args.write:
-        write_fixture(names)
+        with open(FIXTURE, "w", encoding="utf-8", newline="\n") as handle:
+            handle.write(expected)
         print(f"wrote {os.path.relpath(FIXTURE, ROOT)}")
+    else:
+        with open(FIXTURE, encoding="utf-8") as handle:
+            current = handle.read()
+        if current != expected:
+            print("Psych callback fixture is out of date. Regenerate with --write.", file=sys.stderr)
+            return 1
     return 0
 
 

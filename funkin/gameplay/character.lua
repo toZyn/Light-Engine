@@ -102,6 +102,7 @@ function Character:new(x, y, char, isPlayer, deferScript)
 	self.flipX = data.flip_x == true
 	self.antialiasing = ClientPrefs.data.antialiasing and data.antialiasing ~= false
 	self.voiceSuffix = data.voice_suffix or char
+	self.psychVocalsFile = data.psychVocalsFile
 
 	local atlasAdded = {}
 	if data.animations and #data.animations > 0 then

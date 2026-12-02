@@ -12,6 +12,9 @@ function psych.parse(data)
 	Parser.pset(char, "flip_x", data.flip_x)
 	Parser.pset(char, "scale", data.scale)
 	Parser.pset(char, "sing_duration", data.sing_duration)
+	if type(data.vocals_file) == "string" and data.vocals_file ~= "" then
+		char.psychVocalsFile = data.vocals_file
+	end
 
 	char.animations = {}
 	for _, anim in pairs(data.animations) do

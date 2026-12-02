@@ -65,7 +65,9 @@ local function appendPsychEvents(rawEvents, events, seen)
 	end
 end
 
-local function getStuff(data, eventData, inlineEvents, bpm, psych, consume)
+local legacyNoteTypes = {"Alt Animation", "Hey!", "Hurt Note", "GF Sing", "No Animation"}
+
+local function getStuff(data, eventData, inlineEvents, bpm, psych, consume, psychLayout)
 	local dad, bf, events, timeChanges, sectionChanges, sections =
 		{}, {}, {}, {}, {}, {}
 
@@ -88,24 +90,32 @@ local function getStuff(data, eventData, inlineEvents, bpm, psych, consume)
 		}
 		if s.sectionNotes then
 			for noteIndex, n in ipairs(s.sectionNotes) do
-				local kind = n[4]
-				local column, gf = n[2], kind == "gf" or kind == "GF Sing"
-				local hit = psych or s.mustHitSection
-				if column > 3 then hit = not hit end
-				if kind == true or kind == 1 or kind == "Alt Animation" or (not hit and s.altAnim) then
-					kind = "alt"
-				elseif gf or type(kind) ~= "string" then
-					kind = nil
-				end
+				local column = n[2]
+				if psychLayout and column < 0 then
+					if inlineEvents == nil then
+						appendPsychEvents({{n[1], n[3], n[4], n[5]}}, events, seenEvents)
+					end
+				else
+					local kind = n[4]
+					if psychLayout and type(kind) == "number" then kind = legacyNoteTypes[kind] end
+					local gf = kind == "gf" or kind == "GF Sing"
+					local hit = psych or s.mustHitSection
+					if column > 3 then hit = not hit end
+					if kind == true or kind == 1 or kind == "Alt Animation" or (not hit and s.altAnim) then
+						kind = "alt"
+					elseif gf or type(kind) ~= "string" then
+						kind = nil
+					end
 
-				local newNote = {
-					t = n[1],
-					d = column % 4,
-					l = n[3],
-					gf = gf or s.gfSection
-				}
-				if kind ~= nil then newNote.k = kind end
-				table.insert(hit and bf or dad, newNote)
+					local newNote = {
+						t = n[1],
+						d = column % 4,
+						l = n[3],
+						gf = gf or s.gfSection
+					}
+					if kind ~= nil then newNote.k = kind end
+					table.insert(hit and bf or dad, newNote)
+				end
     if consume then s.sectionNotes[noteIndex] = nil end
     if noteIndex % 4096 == 0 then
      collectgarbage("step",128)
@@ -249,7 +259,8 @@ function vanilla.parse(data, events, meta, diff, options)
 	if rawNotes then
 		chart.notes, chart.events, chart.timeChanges, chart.sections =
 			getStuff(rawNotes, events, data.events, chart.bpm,
-				data.format and data.format:startsWith("psych"), consume)
+				type(data.format) == "string" and data.format:match("^psych"), consume,
+				options and options.psychLayout)
 	end
 
 	return chart

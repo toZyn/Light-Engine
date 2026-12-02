@@ -65,15 +65,15 @@ end)
 check('Psych layout resolves only for the active mod with compatibility enabled', function()
  local savedLove, savedMods, savedPrefs = love, Mods, ClientPrefs
  local root = 'mods/fixture/'
- local dir = root .. 'data/hello'
+ local dir = root .. 'data/Hello'
  love = {filesystem = {
   getDirectoryItems = function(path)
-   if path == root .. 'data' then return {'hello'} end
-   if path == dir or path == dir .. '/' then return {'hello.json', 'hello-hard.json', 'events.json'} end
+   if path == root .. 'data' or path == root .. 'data/' then return {'Hello'} end
+   if path == dir or path == dir .. '/' then return {'Hello.json', 'HELLO-HARD.json', 'Hello-Normal.json', 'Hello-Very-Hard.json', 'events.json'} end
    return {}
   end,
   getInfo = function(path)
-   if path == dir .. '/hello.json' or path == dir .. '/hello-hard.json' then return {type = 'file'} end
+   if path:sub(1, #dir + 1) == dir .. '/' then return {type = 'file'} end
   end
  }}
  Mods = {root = 'mods', currentMod = 'fixture'}
@@ -82,11 +82,14 @@ check('Psych layout resolves only for the active mod with compatibility enabled'
  local disabled = Psych.chart('hello', 'normal')
  ClientPrefs.data.engineCompatibility = true
  local key, file = Psych.chart('hello', 'normal')
+ local customKey = Psych.chart('hello', 'Very Hard')
  local variants = Psych.difficulties('hello')
  local alias = Psych.alias('songs/hello/events.json')
+ local declared = require('funkin.backend.difficulties').forSong('hello', {'Very Hard'})
  love, Mods, ClientPrefs = savedLove, savedMods, savedPrefs
- assert(disabled == nil and native == nil and key == 'data/hello/hello' and file == dir .. '/hello.json')
- assert(table.concat(variants, ',') == 'Normal,hard' and alias == 'data/hello/events.json')
+ assert(disabled == nil and key == 'data/Hello/Hello' and file == dir .. '/Hello.json' and customKey == 'data/Hello/Hello-Very-Hard')
+ assert(table.concat(declared, ',') == 'Normal,Hard,Very Hard')
+ assert(table.concat(variants, ',') == 'Normal,hard,very-hard' and alias == 'data/Hello/events.json')
 end)
 check('difficulty colors support mod opt-out and overrides',function()
  local D=require 'funkin.backend.difficulties'
@@ -245,10 +248,27 @@ check('rolling inputs remain bounded and unsorted notes remain intact',function(
 end)
 
 if originalLove then
+ check('Psych audio uses the character voice suffix and combined player fallback', function()
+  local Psych = require 'funkin.backend.modding.psych'
+  local character = require 'funkin.backend.parser.character.psych'
+  local singer = character.parse({vocals_file = 'Lead', animations = {}})
+  local getVoices = paths.getVoices
+  paths.getVoices = function(song, suffix)
+   assert(song == 'probe')
+   return ({Lead = 'Voices-Lead.ogg', Player = 'Voices-Player.ogg',
+    Opponent = 'Voices-Opponent.ogg', combined = 'Voices.ogg'})[suffix or 'combined']
+  end
+  local player, opponent = Psych.vocals('probe', singer.psychVocalsFile)
+  local fallback, missing = Psych.vocals('probe', 'Missing', 'Missing')
+  paths.getVoices = getVoices
+  assert(player == 'Voices-Lead.ogg' and opponent == 'Voices-Opponent.ogg')
+  assert(fallback == 'Voices.ogg' and missing == nil)
+ end)
+
  check('Psych chart layout and scoped Lua callbacks work through the engine', function()
   local root, name, song = Mods.root, Mods.currentMod, 'compat-layout-fixture'
   local enabled = ClientPrefs.data.engineCompatibility
-  local dir = 'fixture-mods/psych/data/' .. song
+  local dir = 'fixture-mods/psych/data/Compat-Layout-Fixture'
   assert(love.filesystem.createDirectory(dir))
   assert(love.filesystem.createDirectory('fixture-mods/psych/shaders'))
   assert(love.filesystem.write('fixture-mods/psych/shaders/tint.frag', [[
@@ -265,8 +285,8 @@ void main() {
  #pragma body
 }
 ]]))
-  assert(love.filesystem.write(dir .. '/' .. song .. '-hard.json',
-   '{"song":{"song":"compat-layout-fixture","bpm":100,"speed":1,"notes":[{"mustHitSection":true,"sectionNotes":[[250,0,0]]}]}}'))
+  assert(love.filesystem.write(dir .. '/Compat-Layout-Fixture-HARD.json',
+   '{"song":{"song":"compat-layout-fixture","bpm":100,"speed":1,"notes":[{"mustHitSection":true,"sectionNotes":[[250,0,0],[260,1,0,5],[275,-1,"Legacy","one","two"]]}]}}'))
   assert(love.filesystem.write(dir .. '/events.json', '{"events":[[300,[["Test","one","two"]]]]}'))
   assert(love.filesystem.write(dir .. '/dialogue.json', '{"dialogue":[{"text":"Hola, café"}]}'))
   assert(love.filesystem.createDirectory('fixture-mods/psych/videos'))
@@ -383,7 +403,13 @@ function onEvent(name:String, a:String, b:String) {
   Parser.clearCache(false)
   local ok, err = xpcall(function()
    local chart = assert(Parser.getChart(song, 'Hard', {strict = true}))
-   assert(chart.notes.player[1].t == 250)
+   assert(#chart.notes.player == 2 and chart.notes.player[1].t == 250)
+   assert(chart.notes.player[2].k == 'No Animation')
+   local legacy
+   for _, item in ipairs(chart.events) do
+    if item.e == 'Legacy' then legacy = item end
+   end
+   assert(legacy and legacy.t == 275 and legacy.v[1] == 'one' and legacy.v[2] == 'two')
    local event = chart.events[#chart.events]
    assert(event.t == 300 and event.e == 'Test')
    local scripts, state = ScriptsHandler(), State()

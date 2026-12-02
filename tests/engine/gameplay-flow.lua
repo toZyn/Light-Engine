@@ -183,3 +183,61 @@ check("Psych note textures and score counters work in both note-hit callbacks", 
 	state.playerNotefield:destroy()
 	state.enemyNotefield:destroy()
 end)
+
+check('Psych mod plays from its original folders with split voices and custom scripts', function()
+	local root, current = Mods.root, Mods.currentMod
+	local mod = 'tests-gameplay-mods/psych'
+	local song = 'compat-playback'
+	local data, audio = mod .. '/data/Compat-Playback', mod .. '/songs/Compat-Playback'
+	assert(love.filesystem.createDirectory(data))
+	assert(love.filesystem.createDirectory(audio))
+	assert(love.filesystem.createDirectory(mod .. '/custom_events'))
+	assert(love.filesystem.write(data .. '/Compat-Playback-VERY-HARD.json', [=[
+{"song":"compat-playback","format":"psych_v1","stage":"stage","player1":"bf","player2":"dad",
+"gfVersion":"gf","bpm":100,"speed":1,"needsVoices":true,
+"notes":[{"mustHitSection":true,"sectionNotes":[[250,0,0],[500,4,0]]}],
+"events":[[300,[["Playback Probe","original","layout"]]]]}
+]=]))
+	assert(love.filesystem.write(data .. '/probe.lua', [[
+function onCreatePost()
+	setVar("fixtureCreated", true)
+end
+function goodNoteHit()
+	setVar("fixtureHit", true)
+end
+]]))
+	assert(love.filesystem.write(mod .. '/custom_events/Playback Probe.lua', [[
+function onEvent(name, first, second)
+	if name == "Playback Probe" then setVar("fixtureEvent", first .. " " .. second) end
+end
+]]))
+	local tracks = {Inst = 'Inst', ['Voices-Player'] = 'Voices-bf', ['Voices-Opponent'] = 'Voices-dad'}
+	for destination, original in pairs(tracks) do
+		assert(love.filesystem.write(audio .. '/' .. destination .. '.ogg',
+			assert(love.filesystem.read('assets/songs/bopeebo/' .. original .. '.ogg'))))
+	end
+
+	Mods.root, Mods.currentMod = 'tests-gameplay-mods', 'psych'
+	local ok, err = xpcall(function()
+		local state = PlayState(false, song, 'Very Hard')
+		state:preload()
+		paths.async.stop()
+		game.switchState(state, true)
+		game.update(0)
+		assert(state.psychVariables.fixtureCreated)
+		local player = state.playerNotefield
+		assert(player.vocals and state.enemyNotefield.vocals and player.vocals ~= state.enemyNotefield.vocals)
+		player.time = 0.25
+		player:update(0)
+		local note = assert(player:getNotes(0.25)[1])
+		state:playSong(0.25)
+		assert(game.sound.music:isPlaying() and player.vocals:isPlaying())
+		state:goodNoteHit(note, 0.25)
+		assert(state.psychVariables.fixtureHit)
+		state:executeEvent(state.events[#state.events])
+		assert(state.psychVariables.fixtureEvent == 'original layout')
+		state:pauseSong()
+	end, debug.traceback)
+	Mods.root, Mods.currentMod = root, current
+	assert(ok, err)
+end)
