@@ -111,6 +111,7 @@ end
 function Notefield:makeNotesFromChart(notes)
 	self:flushRemovedNotes()
 	self.chartNotes = notes
+	self.psychOwnedQueue, self.psychQueueNeedsSort = nil, nil
 	self.chartIndex = 1
 	self.lastSpawnTime = -math.huge
 	TimeIndex.sort(self.chartNotes)
@@ -138,6 +139,11 @@ function Notefield:seekTo(timeSec)
 	self.chartIndex = 1
 	self.lastSpawnTime = -math.huge
 	if self.chartNotes then
+		if self.psychQueueNeedsSort then
+			TimeIndex.sort(self.chartNotes)
+			self.psychQueueNeedsSort = nil
+			if self.state then self.state.psychPendingNotes = nil end
+		end
 		self.chartIndex = TimeIndex.lowerBound(self.chartNotes, targetMs - 5)
 	end
 	if self.activeNotes then

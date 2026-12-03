@@ -74,10 +74,12 @@ These checks execute isolated Psych Haxe source and a C++ zeroed-allocation prob
   with zero callback errors in a 6× botplay run. The stock mod archive remained
   unchanged.
 
-  Startup scripts can inspect pending notes and change their side, direction
-  and spawn properties. Individual sustain segments and changes to the pending
-  queue during playback still need parity testing. Some assets referenced by
-  this third-party release are absent from the downloaded archive.
+  Scripts can inspect the remaining pending notes during playback, move notes
+  between sides, retime them, change their duration, or remove them. Queue
+  edits belong to the current play session and preserve the cached chart.
+  Active hold durations can also be changed. Individual Psych sustain segments
+  still lack separate objects in Light Engine. Some assets referenced by this
+  third-party release are absent from the downloaded archive.
 
 During Psych playback, a late frame dispatches up to 16 crossed step callbacks.
 Explicit seeks and larger jumps dispatch only the destination. This keeps short

@@ -212,12 +212,12 @@ check('Psych mod plays from its original folders with split voices and custom sc
 	assert(love.filesystem.write(data .. '/Compat-Playback-VERY-HARD.json', [=[
 {"song":"compat-playback","format":"psych_v1","stage":"stage","player1":"bf","player2":"dad",
 "gfVersion":"gf","bpm":100,"speed":1,"needsVoices":true,
-"notes":[{"mustHitSection":true,"sectionNotes":[[250,0,0],[500,2,0,"Pending"]]}],
+"notes":[{"mustHitSection":true,"sectionNotes":[[250,0,0],[500,2,0,"Pending"],[20000,2,0],[21000,0,0]]}],
 "events":[[300,[["Playback Probe","original","layout"]]]]}
 ]=]))
 	assert(love.filesystem.write(data .. '/probe.lua', [[
 function onCreate()
-	assert(getProperty('unspawnNotes.length') == 2)
+	assert(getProperty('unspawnNotes.length') == 4)
 	assert(getPropertyFromGroup('unspawnNotes', 1, 'noteType') == "Pending")
 	setPropertyFromGroup('unspawnNotes', 1, 'mustPress', false)
 	setPropertyFromGroup('unspawnNotes', 1, 'noteData', 1)
@@ -244,7 +244,15 @@ end
 ]]))
 	assert(love.filesystem.write(mod .. '/custom_events/Playback Probe.lua', [[
 function onEvent(name, first, second)
-	if name == "Playback Probe" then setVar("fixtureEvent", first .. " " .. second) end
+	if name ~= "Playback Probe" then return end
+	assert(getProperty('unspawnNotes.length') == 2)
+	assert(getPropertyFromGroup('unspawnNotes', 0, 'strumTime') == 20000)
+	setPropertyFromGroup('unspawnNotes', 0, 'mustPress', false)
+	setPropertyFromGroup('unspawnNotes', 0, 'strumTime', 3000)
+	setPropertyFromGroup('unspawnNotes', 0, 'sustainLength', 500)
+	removeFromGroup('unspawnNotes', 1)
+	assert(getProperty('unspawnNotes.length') == 1)
+	setVar("fixtureEvent", first .. " " .. second)
 end
 ]]))
 	local tracks = {Inst = 'Inst', ['Voices-Player'] = 'Voices-bf', ['Voices-Opponent'] = 'Voices-dad'}
@@ -262,7 +270,7 @@ end
 		game.update(0)
 		assert(state.psychVariables.fixtureCreated)
 		local player = state.playerNotefield
-		assert(#player.chartNotes == 1)
+		assert(#player.chartNotes == 3)
 		local opponent = state.enemyNotefield
 		assert(#opponent.chartNotes == 1 and opponent.chartNotes[1].d == 1)
 		opponent.time = 0.5
@@ -279,6 +287,20 @@ end
 		assert(state.psychVariables.fixtureHit)
 		state:executeEvent(state.events[#state.events])
 		assert(state.psychVariables.fixtureEvent == 'original layout')
+		assert(#player.chartNotes == 1 and #opponent.chartNotes == 2)
+		assert(PlayState.SONG.notes.player[3].t == 20000 and PlayState.SONG.notes.player[3].l == 0)
+		opponent.time = 3
+		opponent:update(0)
+		local hold = assert(opponent.activeNotes[#opponent.activeNotes])
+		assert(hold.time == 3 and hold.sustainTime == 0.5 and hold.sustain)
+		local probe
+		for _, script in ipairs(state.scripts.scripts) do
+			if script.path:match('/probe.lua$') then probe = script; break end
+		end
+		assert(probe.variables.getProperty('unspawnNotes.length') == 0)
+		local index = probe._psych.psychNoteIndex(hold)
+		probe.variables.setPropertyFromGroup('notes', index, 'sustainLength', 0)
+		assert(hold.sustainTime == 0 and not hold.sustain)
 		state:pauseSong()
 	end, debug.traceback)
 	Mods.root, Mods.currentMod = root, current
