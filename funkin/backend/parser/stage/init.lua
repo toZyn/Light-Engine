@@ -13,6 +13,7 @@ function nativeStage.parse(data)
 	if data.opponent and not chars.dad then chars.dad = {position = data.opponent, cameraOffsets = data.camera_opponent} end
 	if data.girlfriend and not chars.gf then chars.gf = {position = data.girlfriend, cameraOffsets = data.camera_girlfriend} end
 	stage.characters = chars
+	stage.psychObjects = type(data.objects) == "table" and data.objects or nil
 	stage.hideGirlfriend = data.hide_girlfriend == true
 	stage.cameraSpeed = tonumber(data.camera_speed)
 	return stage

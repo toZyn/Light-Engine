@@ -57,6 +57,8 @@ function Resolve.root(compat, name)
 	local object = compat.objects[name] or (owner and owner.objects and owner.objects[name])
 	if object ~= nil then return object end
 	if state.psychVariables and state.psychVariables[name] ~= nil then return state.psychVariables[name] end
+	local stageObjects = state.stage and state.stage.psychObjectNames
+	if stageObjects and stageObjects[name] then return stageObjects[name] end
 	if name == "this" or name == "instance" or name == "game" then return state end
 	local value = icon(state, name)
 	if value then return value end

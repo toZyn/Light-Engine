@@ -1,6 +1,10 @@
 local SceneJob = require "funkin.backend.scenejob"
 local Psych = require "funkin.backend.modding.psych"
 local Stage = Group:extend("Stage")
+local psychCharacter = {
+	gf = "gf", gfGroup = "gf", dad = "dad", dadGroup = "dad",
+	boyfriend = "boyfriend", boyfriendGroup = "boyfriend",
+}
 
 function Stage:new(name)
 	Stage.super.new(self)
@@ -138,6 +142,7 @@ function Stage:load()
 
 	if self.data then
 		self:generateStage()
+		if self.psych and self.data.psychObjects then self:generatePsychObjects() end
 	end
 
 	self:refresh()
@@ -185,6 +190,58 @@ function Stage:generateStage()
 		if self.script then
 			self.script:set(prop.name, instance)
 		end
+	end
+end
+
+local function visiblePsychObject(object)
+	local filters = tonumber(object.filters)
+	if not filters then return true end
+	if bit.band(filters, 4) ~= 0 and not PlayState.storyMode then return false end
+	if bit.band(filters, 8) ~= 0 and PlayState.storyMode then return false end
+	return bit.band(filters, ClientPrefs.data.lowQuality and 1 or 2) ~= 0
+end
+
+function Stage:generatePsychObjects()
+	local names = {}
+	self.psychObjectNames = names
+	for index, data in ipairs(self.data.psychObjects) do
+		local slot = psychCharacter[data.type]
+		local instance
+		if slot then
+			instance = self[slot]
+		elseif visiblePsychObject(data) and (data.type == "square" or data.type == "sprite" or data.type == "animatedSprite") then
+			SceneJob.checkpoint("Stage object: " .. tostring(data.name), 0.5)
+			local square = data.type == "square"
+			local x, y = data.x or 0, data.y or 0
+			instance = square and Graphic(x, y, 1, 1) or Sprite(x, y)
+			if data.type == "sprite" then
+				instance:loadTexture(paths.getImage(data.image))
+			elseif not square then
+				instance:setFrames(paths.getAtlas(data.image))
+				for _, anim in ipairs(data.animations or {}) do
+					if anim.indices and #anim.indices > 0 then
+						instance.animation:addByIndices(anim.anim, anim.name, anim.indices, "", anim.fps or 24, anim.loop)
+					else
+						instance.animation:addByPrefix(anim.anim, anim.name, anim.fps or 24, anim.loop)
+					end
+					local animation = instance.animation:get(anim.anim)
+					if animation and anim.offsets then animation.offset:set(unpack(anim.offsets)) end
+					if not instance.animation.curAnim or data.firstAnimation == anim.anim then
+						instance.animation:play(anim.anim, true)
+					end
+				end
+			end
+			instance.flipX, instance.flipY = data.flipX == true, data.flipY == true
+			instance.antialiasing = not square and data.antialiasing ~= false and ClientPrefs.data.antialiasing
+			instance.scale:set(unpack(data.scale or {1, 1}))
+			instance:updateHitbox()
+			instance.scrollFactor:set(unpack(data.scroll or {1, 1}))
+			instance.color = Color.fromString(data.color)
+			instance.alpha, instance.angle = data.alpha or 1, data.angle or 0
+			self:add(instance)
+			if type(data.name) == "string" and not psychCharacter[data.name] then names[data.name] = instance end
+		end
+		if instance then instance.zIndex = index end
 	end
 end
 

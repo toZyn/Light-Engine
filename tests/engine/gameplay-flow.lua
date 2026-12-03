@@ -210,14 +210,26 @@ check('Psych mod plays from its original folders with split voices and custom sc
 	assert(love.filesystem.createDirectory(data))
 	assert(love.filesystem.createDirectory(audio))
 	assert(love.filesystem.createDirectory(mod .. '/custom_events'))
+	assert(love.filesystem.createDirectory(mod .. '/stages'))
+	assert(love.filesystem.write(mod .. '/stages/compat-stage.json', [=[
+{"boyfriend":[770,100],"opponent":[100,100],"girlfriend":[400,130],"objects":[
+{"type":"square","name":"backdrop","filters":3,"x":15,"y":20,"scale":[20,30],"scroll":[0.5,0.6],"color":"FF0000"},
+{"type":"gfGroup"},{"type":"dadGroup"},{"type":"boyfriendGroup"},
+{"type":"sprite","name":"imageLayer","image":"menus/title/logoBumpin","filters":3},
+{"type":"animatedSprite","name":"animationLayer","image":"menus/title/logoBumpin","firstAnimation":"idle","filters":3,
+"animations":[{"anim":"other","name":"logo bumpin","indices":[1],"fps":24},{"anim":"idle","name":"logo bumpin","indices":[0,1],"fps":24}]},
+{"type":"square","name":"storyOnly","filters":7,"scale":[10,10]}]}
+]=]))
 	assert(love.filesystem.write(data .. '/Compat-Playback-VERY-HARD.json', [=[
-{"song":"compat-playback","format":"psych_v1","stage":"stage","player1":"bf","player2":"dad",
+{"song":"compat-playback","format":"psych_v1","stage":"compat-stage","player1":"bf","player2":"dad",
 "gfVersion":"gf","bpm":100,"speed":1,"needsVoices":true,
 "notes":[{"mustHitSection":true,"sectionNotes":[[250,0,0,1],[500,2,0,"Pending"],[20000,2,0],[21000,0,0]]}],
 "events":[[300,[["Playback Probe","original","layout"]]]]}
 ]=]))
 	assert(love.filesystem.write(data .. '/probe.lua', [[
 function onCreate()
+	assert(getProperty('backdrop.x') == 15 and getProperty('backdrop.scale.y') == 30)
+	setProperty('backdrop.alpha', 0.5)
 	assert(getProperty('unspawnNotes.length') == 4)
 	assert(getPropertyFromGroup('unspawnNotes', 0, 'noteType') == "Alt Animation")
 	assert(getPropertyFromGroup('unspawnNotes', 1, 'noteType') == "Pending")
@@ -279,6 +291,11 @@ end
 		game.switchState(state, true)
 		game.update(0)
 		assert(state.psychVariables.fixtureCreated)
+		assert(state.stage.psychObjectNames.backdrop.alpha == 0.5)
+		assert(state.stage.psychObjectNames.storyOnly == nil)
+		assert(state.stage.psychObjectNames.imageLayer.texture ~= Sprite.defaultTexture)
+		assert(state.stage.psychObjectNames.animationLayer.animation.name == "idle")
+		assert(state.stage.members[1] == state.stage.psychObjectNames.backdrop)
 		local player = state.playerNotefield
 		assert(#player.chartNotes == 3 and player.cameras[1] == state.camHUD)
 		local opponent = state.enemyNotefield
