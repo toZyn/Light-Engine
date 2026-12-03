@@ -15,13 +15,13 @@ local noteFields = {
 	offsetY = "offsetY", scaleX = "scaleX", scaleY = "scaleY", column = "direction",
 	sustainNote = "sustainNote", animationPlayed = "animationPlayed",
 	hitByOpponent = "hitByOpponent", prevNote = "prevNote", nextNote = "nextNote",
-	rating = "rating", hits = "hits", misses = "misses",
+	rating = "rating", hits = "hits", misses = "misses", animSuffix = "animSuffix",
 }
 local editable = {
 	ignoreNote = true, noAnimation = true, alpha = true, visible = true, gfNote = true,
 	hitHealth = true, missHealth = true, hitCausesMiss = true, noMissAnimation = true,
 	speed = true, offsetX = true, offsetY = true, scaleX = true, scaleY = true,
-	angle = true, column = true, -- column writes through to noteData, like Psych
+	animSuffix = true, angle = true, column = true, -- column writes through to noteData, like Psych
 }
 -- Psych leaves these at 0/false on a fresh note; returning nil here is what broke
 -- mods that immediately use the value in arithmetic.
@@ -30,6 +30,20 @@ local defaults = {
 	gfNote = false, speed = 1, angle = 0, offsetX = 0, offsetY = 0,
 	scaleX = 1, scaleY = 1, column = 0, hits = 0, misses = 0,
 }
+
+function Notes.applyType(note, noteType, mustPress)
+	note.type = noteType
+	if noteType == "Alt Animation" then
+		note.animSuffix = "-alt"
+	elseif noteType == "No Animation" then
+		note.noAnimation, note.noMissAnimation = true, true
+	elseif noteType == "GF Sing" then
+		note.gf = true
+	elseif noteType == "Hurt Note" then
+		note.ignoreNote, note.psychIgnoreNote = mustPress, mustPress
+		note.hitCausesMiss, note.missHealth = true, 0.1
+	end
+end
 
 function Notes.note(note, playerField, state)
 	-- Keep extra script fields on the note so every proxy sees the same values.
@@ -82,6 +96,12 @@ function Notes.note(note, playerField, state)
 			if key == "sustainLength" then
 				local length = tonumber(value)
 				if length and length >= 0 and length < math.huge then note:setSustainTime(length / 1000) end
+				return
+			end
+			if key == "noteType" then
+				if type(value) == "string" and value ~= note.type then
+					Notes.applyType(note, value, note.parent == playerField)
+				end
 				return
 			end
 			if key == "noteSplashDisabled" then note.psychSplashDisabled = value == true; return end
@@ -290,7 +310,24 @@ end
 function Notes.install(compat, api)
 	local state = compat.state
 	local function count(field, kind)
-		return field and #field[kind] or 0
+		if not field then return 0 end
+		local members = field[kind]
+		if kind ~= "activeNotes" or not next(field.removedNotes) then return #members end
+		local total = 0
+		for _, note in ipairs(members) do
+			if not field.removedNotes[note] then total = total + 1 end
+		end
+		return total
+	end
+	local function activeMember(field, position)
+		if not field then return end
+		if not next(field.removedNotes) then return field.activeNotes[position] end
+		for _, note in ipairs(field.activeNotes) do
+			if not field.removedNotes[note] then
+				position = position - 1
+				if position == 0 then return note end
+			end
+		end
 	end
 	local function fields(group)
 		if group == "playerStrums" then return state.playerNotefield end
@@ -309,7 +346,7 @@ function Notes.install(compat, api)
 		local field, position = first, index + 1
 		if index >= size then field, position = second, index - size + 1 end
 		if group ~= "notes" then return receptor(field, position) end
-		local note = field and field.activeNotes[position]
+		local note = activeMember(field, position)
 		if note then return Notes.note(note, state.playerNotefield, state) end
 	end
 
@@ -319,7 +356,7 @@ function Notes.install(compat, api)
 		if not groups[group] then return get(group, index, property) end
 		local object = member(group, index)
 		if not object then return end
-		if type(property) == "string" and property:find(".", 1, true) then
+		if type(property) == "string" and property:find("[.%[]") then
 			return Reflection.readPath(object, Reflection.split(property))
 		end
 		return object[property]
@@ -330,7 +367,7 @@ function Notes.install(compat, api)
 		-- Psych indexes group members with #group at the boundary; a miss is a no-op
 		-- in Psych, not a script failure. Out-of-range writes are dropped.
 		if not object then return false end
-		if type(property) == "string" and property:find(".", 1, true) then
+		if type(property) == "string" and property:find("[.%[]") then
 			Reflection.writePath(object, Reflection.split(property), Reflection.coerce(value))
 		else
 			object[property] = value
@@ -348,7 +385,7 @@ function Notes.install(compat, api)
 		end
 		local enemy = count(state.enemyNotefield, "activeNotes")
 		local field = index < enemy and state.enemyNotefield or state.playerNotefield
-		local note = field and field.activeNotes[(index < enemy and index or index - enemy) + 1]
+		local note = activeMember(field, (index < enemy and index or index - enemy) + 1)
 		if note then field:removeNote(note) end
 	end
 	local getProperty = api.getProperty
@@ -372,12 +409,14 @@ function Notes.install(compat, api)
 		end
 	end
 	compat.psychNoteIndex = function(note)
-		local index = table.find(note.parent.activeNotes, note)
-		if not index then return -1 end
-		if note.parent == state.playerNotefield then
-			index = index + count(state.enemyNotefield, "activeNotes")
+		local field = note.parent
+		if not field or field.removedNotes[note] then return -1 end
+		local index = field == state.playerNotefield and count(state.enemyNotefield, "activeNotes") or 0
+		for _, current in ipairs(field.activeNotes) do
+			if current == note then return index end
+			if not field.removedNotes[current] then index = index + 1 end
 		end
-		return index - 1
+		return -1
 	end
 	return function(gameProxy)
 		for name in pairs(groups) do

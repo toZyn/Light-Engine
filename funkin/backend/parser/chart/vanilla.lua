@@ -101,7 +101,12 @@ local function getStuff(data, eventData, inlineEvents, bpm, psych, consume, psyc
 					local gf = kind == "gf" or kind == "GF Sing"
 					local hit = psych or s.mustHitSection
 					if column > 3 then hit = not hit end
-					if kind == true or kind == 1 or kind == "Alt Animation" or (not hit and s.altAnim) then
+					local animSuffix
+					if psychLayout then
+						animSuffix = (not hit and s.altAnim) and "-alt" or ""
+						gf = gf or (s.gfSection == true and (hit == true) == (s.mustHitSection == true))
+						if type(kind) ~= "string" then kind = nil end
+					elseif kind == true or kind == 1 or kind == "Alt Animation" or (not hit and s.altAnim) then
 						kind = "alt"
 					elseif gf or type(kind) ~= "string" then
 						kind = nil
@@ -111,7 +116,8 @@ local function getStuff(data, eventData, inlineEvents, bpm, psych, consume, psyc
 						t = n[1],
 						d = column % 4,
 						l = n[3],
-						gf = gf or s.gfSection
+						gf = gf or (not psychLayout and s.gfSection),
+						animSuffix = animSuffix
 					}
 					if kind ~= nil then newNote.k = kind end
 					table.insert(hit and bf or dad, newNote)

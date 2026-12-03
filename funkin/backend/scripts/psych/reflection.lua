@@ -33,12 +33,14 @@ end
 function Reflection.split(path)
 	if type(path) ~= "string" then return nil end
 	local parts = {}
-	local head, rest = path:match("^([^%[]*)(.*)$")
-	for token in head:gmatch("[^%.]+") do
-		parts[#parts + 1] = token:match("^%s*(.-)%s*$")
-	end
-	for index in rest:gmatch("%[([^%]]*)%]") do
-		parts[#parts + 1] = {index = tonumber(index) or 0}
+	for token in path:gmatch("[^%.]+") do
+		local field, indices = token:match("^([^%[]*)(.*)$")
+		field = field:match("^%s*(.-)%s*$")
+		if field ~= "" then parts[#parts + 1] = field end
+		for index in indices:gmatch("%[([^%]]*)%]") do
+			local number = tonumber(index)
+			parts[#parts + 1] = number and {index = number} or index
+		end
 	end
 	return parts
 end

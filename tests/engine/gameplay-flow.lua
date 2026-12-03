@@ -212,12 +212,13 @@ check('Psych mod plays from its original folders with split voices and custom sc
 	assert(love.filesystem.write(data .. '/Compat-Playback-VERY-HARD.json', [=[
 {"song":"compat-playback","format":"psych_v1","stage":"stage","player1":"bf","player2":"dad",
 "gfVersion":"gf","bpm":100,"speed":1,"needsVoices":true,
-"notes":[{"mustHitSection":true,"sectionNotes":[[250,0,0],[500,2,0,"Pending"],[20000,2,0],[21000,0,0]]}],
+"notes":[{"mustHitSection":true,"sectionNotes":[[250,0,0,1],[500,2,0,"Pending"],[20000,2,0],[21000,0,0]]}],
 "events":[[300,[["Playback Probe","original","layout"]]]]}
 ]=]))
 	assert(love.filesystem.write(data .. '/probe.lua', [[
 function onCreate()
 	assert(getProperty('unspawnNotes.length') == 4)
+	assert(getPropertyFromGroup('unspawnNotes', 0, 'noteType') == "Alt Animation")
 	assert(getPropertyFromGroup('unspawnNotes', 1, 'noteType') == "Pending")
 	setPropertyFromGroup('unspawnNotes', 1, 'mustPress', false)
 	setPropertyFromGroup('unspawnNotes', 1, 'noteData', 1)
@@ -238,7 +239,11 @@ function onCreatePost()
 	assert(getProperty("borderProbe.borderSize") == 4)
 	setVar("fixtureCreated", true)
 end
-function goodNoteHit()
+function goodNoteHit(index, direction, noteType)
+	assert(index >= 0)
+	assert(noteType == "Alt Animation")
+	assert(getPropertyFromGroup('notes', index, 'animSuffix') == "-alt")
+	assert(getPropertyFromGroup('notes', index, 'noteData') == direction)
 	setVar("fixtureHit", true)
 end
 ]]))
@@ -301,6 +306,23 @@ end
 		local index = probe._psych.psychNoteIndex(hold)
 		probe.variables.setPropertyFromGroup('notes', index, 'sustainLength', 0)
 		assert(hold.sustainTime == 0 and not hold.sustain)
+		local api = probe.variables
+		hold.psychProperties.fixture = {{alpha = 1, nested = {0, 2}}}
+		assert(api.getPropertyFromGroup('notes', index, 'extraParams.fixture[0].alpha') == 1)
+		api.setPropertyFromGroup('notes', index, 'extraParams.fixture[0].nested[1]', 7)
+		assert(hold.psychProperties.fixture[1].nested[2] == 7)
+		local nextNote = opponent:addNote(Note(4, 2, 0, 'After hold', opponent.skin))
+		local length = api.getProperty('notes.length')
+		api.removeFromGroup('notes', index)
+		assert(api.getProperty('notes.length') == length - 1)
+		assert(probe._psych.psychNoteIndex(hold) == -1)
+		assert(probe._psych.psychNoteIndex(nextNote) == index)
+		assert(api.getPropertyFromGroup('notes', index, 'noteType') == 'After hold')
+		api.setPropertyFromGroup('notes', index, 'noteType', 'Hurt Note')
+		assert(nextNote.type == 'Hurt Note' and nextNote.hitCausesMiss and nextNote.missHealth == 0.1)
+		assert(not nextNote.ignoreNote)
+		api.removeFromGroup('notes', index)
+		assert(api.getProperty('notes.length') == length - 2)
 		state:pauseSong()
 	end, debug.traceback)
 	Mods.root, Mods.currentMod = root, current

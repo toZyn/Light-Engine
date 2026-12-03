@@ -1730,8 +1730,9 @@ function PlayState:goodNoteHit(note, time)
 	if completed and note.hitCausesMiss and notefield == self.playerNotefield then
 		note.wasGoodHit = true
 		self:miss(note)
-		notefield:removeNote(note)
+		if not self.stage.psych then notefield:removeNote(note) end
 		self.scripts:call("postGoodNoteHit", note, rating, true)
+		if self.stage.psych then notefield:removeNote(note) end
 		return
 	end
 	if completed then
@@ -1745,7 +1746,10 @@ function PlayState:goodNoteHit(note, time)
 		local char = event.character
 		if char and not event.cancelledAnim and not note.noAnimation and note.type ~= "No Animation" then
 			char.waitReleaseAfterSing = not notefield.bot
-			local type, lastsus = note.type ~= "alt" and nil or note.type, notefield.lastSustain
+			local suffix = note.animSuffix
+			local type = note.type == "alt" and "alt" or nil
+			if suffix and suffix ~= "" then type = suffix:gsub("^-", "") end
+			local lastsus = notefield.lastSustain
 			local sustime = lastsus and lastsus.sustainTime or 0
 			if (not lastsus or sustime <= 0 or note.sustainTime > sustime or
 					(time - lastsus.time) / sustime >= 0.5) then
@@ -1755,7 +1759,7 @@ function PlayState:goodNoteHit(note, time)
 		end
 
 		if not isSustain then
-			notefield:removeNote(note)
+			if not self.stage.psych then notefield:removeNote(note) end
 		elseif rating.mod < 0.5 then
 			note:ghost()
 		end
@@ -1822,6 +1826,7 @@ function PlayState:goodNoteHit(note, time)
 	end
 
 	self.scripts:call("postGoodNoteHit", note, rating, completed)
+	if completed and self.stage.psych and not isSustain then notefield:removeNote(note) end
 end
 
 function PlayState:goodSustainHit(note, time, fullyHeldSustain)

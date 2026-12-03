@@ -278,6 +278,7 @@ function Notefield:copyNotesFromNotefield(notefield)
 				l = chartNote.l,
 				k = chartNote.k,
 				gf = chartNote.gf,
+				animSuffix = chartNote.animSuffix,
 				character = chartNote.character
 			}
 		end
@@ -360,9 +361,15 @@ function Notefield:update(dt)
 				local note = Note(chartNote.t / 1000, chartNote.d % 4, sustainTime, chartNote.k, self.skin)
 				note.parent = self
 				note.gf = chartNote.gf
-				if chartNote.psychProperties then
-					local proxy = require("funkin.backend.scripts.psych.notes").note(note, self.state and self.state.playerNotefield, self.state)
-					for key, value in pairs(chartNote.psychProperties) do proxy[key] = value end
+				note.animSuffix = chartNote.animSuffix
+				if note.animSuffix ~= nil or chartNote.psychProperties then
+					local psychNotes = require "funkin.backend.scripts.psych.notes"
+					local player = self.state and self.state.playerNotefield
+					if note.animSuffix ~= nil then psychNotes.applyType(note, chartNote.k, self == player) end
+					if chartNote.psychProperties then
+						local proxy = psychNotes.note(note, player, self.state)
+						for key, value in pairs(chartNote.psychProperties) do proxy[key] = value end
+					end
 				end
 
 				table.insert(self.activeNotes, note)
