@@ -37,7 +37,11 @@ loaded on demand. The game does not ship a Haxe compiler or a second engine.
   sound time, pitch, and fades are available.
 
 Light Engine renders holds as ribbons, so scripts that target individual Psych
-sustain segments need adaptation. MP4 playback requires a compatible decoder.
+sustain segments need adaptation. Psych cutscenes can play OGV directly. On
+Linux and macOS the engine can also convert MP4 to Theora in a worker when
+FFmpeg is installed in a standard system location. The converted video is
+cached in the game save directory. Windows and mobile builds currently
+require OGV for cutscene playback.
 Shaders that rely on OpenFL-specific internals and mods that build or replace
 HaxeFlixel classes require additional runtime support.
 

@@ -62,10 +62,11 @@ Aliases.playstate = {
 			if key == "length" then return #events end
 			local event = events[key]
 			if event then
+				local values = type(event.v) == "table" and event.v
 				return {
 					event = event.e, strumTime = event.t,
-					value1 = event.v and event.v[1] or "",
-					value2 = event.v and event.v[2] or "",
+					value1 = values and values[1] or "",
+					value2 = values and values[2] or "",
 				}
 			end
 		end})

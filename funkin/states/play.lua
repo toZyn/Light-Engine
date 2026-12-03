@@ -158,6 +158,7 @@ function PlayState:preload()
 
 	local p1, p2 = PlayState.SONG.player1, PlayState.SONG.player2
 	if Psych.root() then
+		Psych.prepareVideos(PlayState.SONG)
 		if PlayState.SONG.needsVoices ~= false then
 			local player = p1 and Parser.getCharacter(p1)
 			local opponent = p2 and Parser.getCharacter(p2)

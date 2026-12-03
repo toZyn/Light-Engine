@@ -450,6 +450,7 @@ function onEvent(name:String, a:String, b:String) {
    assert(#scripts.scripts == 2 and scripts.scripts[1]._psych and scripts.scripts[2]._psych)
    state.health = 1
    local zoom = game.camera.zoom
+   local timeText = require('funkin.backend.scripts.psych.hud').timeBar(state, 'timeTxt')
    local members = #state.members
    scripts:call('create')
    assert(#state.members == members + 2)
@@ -590,19 +591,46 @@ function onEvent(name:String, a:String, b:String) {
    state.psychCutscene:update(0)
    controls:update()
    assert(not state.psychCutscene)
+   vars.setTextSize('timeTxt', 14)
+   vars.setTextAlignment('timeTxt', 'right')
+   local resizedFont = timeText.font
+   assert(timeText.alignment == 'right')
+   vars.setTextSize('timeTxt', 14)
+   assert(timeText.font == resizedFont)
+   vars.setObjectOrder('timeTxt', 0)
+   assert(vars.getObjectOrder('timeTxt') == 0 and state.members[1] == timeText)
+   assert(vars.startTween('timeTxt', 'timeTxt', {y = 105}, 0.1) == 'timeTxt')
+   assert(vars.startTween('timeTxt', 'timeTxt', {y = 125}, 0.1) == 'timeTxt')
+   vars.cancelTween('timeTxt')
+   local array = {}
+   state.psychVariables.orderProbe = array
+   vars.setObjectOrder('timeTxt', 0, 'orderProbe')
+   assert(vars.getObjectOrder('timeTxt', 'orderProbe') == 0 and array[1] == timeText)
    assert(not vars.startVideo('mp4-only'))
    assert(not vars.startVideo('corrupt'))
    assert(not state.videoCutscene and not state.psychCutscene)
    assert(vars.startVideo('ughCutscene', false, true, true, false))
    local video = state.videoCutscene
    assert(video.video and video.looped and not video.video:isPlaying())
-   assert(not state.psychCutscene)
+   assert(not state.psychCutscene and state.canPause)
+   assert(vars.startVideo('ughCutscene', false, true, true, false))
+   assert(not video.video and video ~= state.videoCutscene)
+   video = state.videoCutscene
    video:play()
    assert(video.video:isPlaying())
    video.onComplete()
    assert(not state.videoCutscene and not state.psychCutscene)
    assert(vars.startVideo('ughCutscene'))
-   assert(state.psychCutscene.video)
+   local skippable = state.psychCutscene
+   assert(skippable.video and skippable.psychVideoCover and state.inCutscene and not state.canPause)
+   local down = controls.down
+   controls.down = function(_, key) return key == "accept" end
+   skippable:update(0.25)
+   local tapKeptVideo = state.videoCutscene == skippable
+   skippable:update(0.76)
+   controls.down = down
+   assert(tapKeptVideo and not state.psychCutscene and not state.inCutscene and state.canPause)
+   assert(vars.startVideo('ughCutscene'))
    scripts:close()
    assert(not state.psychCutscene)
    assert(not state.camOther.shader and not state.camOther.psychFilterBuffers)

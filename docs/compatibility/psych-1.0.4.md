@@ -4,7 +4,7 @@ Light Engine 0.7.0 includes compatibility improvements for Psych Engine 1.0.4 mo
 
 Install an extracted mod as a folder under `mods/` and select it in Light Engine.
 Keep the original Psych folders, such as `data/`, `songs/`, `scripts/`, and
-`custom_events/`. Compatibility is enabled by default under Gameplay options.
+`custom_events/`. Compatibility activates automatically when the mod layout is detected.
 
 ## Included behavior
 
@@ -45,7 +45,9 @@ Keep the original Psych folders, such as `data/`, `songs/`, `scripts/`, and
 - Psych HUD contract: `timeBar`/`timeTxt`/`timeBarBG` map to a native time bar, and `scoreTxt`/`botplayTxt` map to native PlayState text (or a Psych stand-in when a state has none) so `updateScoreText` and `setProperty("scoreTxt.text", …)` work.
 - Missing menu asset recovery. Recovery beyond Psych behavior is identified by `[Light extension]` in the log.
 
-The runtime still uses the existing compatibility setting and mod detection. API availability depends on the detected layout and script initialization.
+API availability depends on the detected layout and script initialization. The
+223-name inventory measures availability. Behavioral parity is checked
+separately for each tested operation.
 
 ## Validation
 

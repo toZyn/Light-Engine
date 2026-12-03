@@ -18,52 +18,105 @@ function Cutscene.install(compat, api)
 		local object = current
 		current = nil
 		if state.psychCutscene == object then state.psychCutscene = nil end
-		if state.videoCutscene == object then state.videoCutscene = nil end
+		if state.videoCutscene == object then
+			state.videoCutscene, state.psychVideoClose = nil, nil
+			state.canPause, state.inCutscene = true, false
+		end
 		if kind == "dialogue" then api.stopSound("__psychDialogue") end
 		state:remove(object)
+		if object.psychVideoCover then
+			state:remove(object.psychVideoCover)
+			object.psychVideoCover:destroy()
+		end
 		object:destroy()
 		if resume and not state.startedCountdown and state.startCountdown then state:startCountdown() end
 	end
 
 	api.startVideo = function(name, canSkip, forMidSong, loop, playOnLoad)
 		compat:_active()
-		if state.psychCutscene or state.videoCutscene then return false end
-		forMidSong = forMidSong == true or (forMidSong == nil and state.startedCountdown and not state.startingSong)
+		if state.psychCutscene and state.psychCutscene ~= state.videoCutscene then return false end
+		forMidSong = forMidSong == true
 		name = resourceName(name)
 		local key = "videos/" .. name
-		local path = paths.getPath(key .. ".ogv")
+		local path, job = paths.getPath(key .. ".ogv")
 		if not love.filesystem.getInfo(path, "file") then
 			local mp4 = paths.getPath(key .. ".mp4")
-			if love.filesystem.getInfo(mp4, "file") then
-				Logger.log("warn", "[Psych] Video skipped. This build needs an OGV copy of " .. mp4)
-			else
+			if not love.filesystem.getInfo(mp4, "file") then
 				Logger.log("warn", "[Psych] Video not found: " .. key)
+				return false
 			end
-			return false
+			local reason
+			path, reason, job = require("funkin.backend.video-convert").prepare(mp4)
+			if not path then
+				Logger.log("warn", "[Psych] Could not open " .. mp4 .. ": " .. tostring(reason))
+				return false
+			end
 		end
 
-		local ok, video = pcall(Video, 0, 0, name, false, false, loop == true)
-		if not ok then
-			Logger.log("warn", "[Psych] Could not open video " .. path .. ": " .. tostring(video))
-			return false
+		if state.psychVideoClose then state.psychVideoClose(false)
+		elseif state.videoCutscene then return false end
+		local function register(video)
+			current, kind, state.videoCutscene = video, "video", video
+			state.psychVideoClose = close
+			state.canPause, state.inCutscene = forMidSong, not forMidSong
+			if not forMidSong then state.psychCutscene = video end
+			state:add(video)
 		end
-		video:adjust(game.width, 0)
-		video.y = (game.height - video.height * video.scale.y) / 2
-		video.scrollFactor:set(0, 0)
-		video.cameras = state.camOther and {state.camOther} or nil
-		video.onComplete = function() close(not forMidSong) end
-		local update = video.update
-		function video:update(dt)
-			if canSkip ~= false and self._started and controls:pressed("accept") then
-				close(not forMidSong)
-				return
+		local function attach()
+			local ok, video = pcall(function()
+				return Video(0, 0, love.graphics.newVideo(path), false, false, loop == true)
+			end)
+			if not ok then
+				Logger.log("warn", "[Psych] Could not open video " .. path .. ": " .. tostring(video))
+				return false
 			end
-			update(self, dt)
+			video:adjust(game.width, 0)
+			video.y = (game.height - video.height * video.scale.y) / 2
+			video.scrollFactor:set(0, 0)
+			video.cameras = state.camOther and {state.camOther} or nil
+			video.onComplete = function() close(not forMidSong) end
+			local held, update = 0, video.update
+			function video:update(dt)
+				if canSkip ~= false and self._started then
+					local elapsed = dt / math.max(state.playback or 1, 0.001)
+					if controls:down("accept") then
+						held = held + elapsed
+					else
+						held = math.max(0, math.lerp(held, -0.1, math.min(elapsed * 3, 1)))
+					end
+					if held >= 1 then
+						close(not forMidSong)
+						return
+					end
+				end
+				update(self, dt)
+			end
+			if not forMidSong then
+				local cover = Graphic(0, 0, game.width, game.height, Color.BLACK)
+				cover.cameras = video.cameras
+				cover.scrollFactor:set(0, 0)
+				video.psychVideoCover = cover
+				state:add(cover)
+			end
+			register(video)
+			if forMidSong and video.__source then video.__source:setPitch(state.playback or 1) end
+			if playOnLoad ~= false then video:play() end
+			return true
 		end
-		current, kind, state.videoCutscene = video, "video", video
-		if not forMidSong then state.psychCutscene = video end
-		state:add(video)
-		if playOnLoad ~= false then video:play() end
+
+		if not job then return attach() end
+		local pending = Group()
+		function pending:update()
+			if job:isRunning() then return end
+			close(false)
+			if love.filesystem.getInfo(path, "file") then
+				if attach() then return end
+			else
+				Logger.log("warn", "[Psych] Could not convert video " .. name)
+			end
+			if not forMidSong and not state.startedCountdown and state.startCountdown then state:startCountdown() end
+		end
+		register(pending)
 		return true
 	end
 
