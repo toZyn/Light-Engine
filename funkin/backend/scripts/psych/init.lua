@@ -1,5 +1,6 @@
 local HScript = {}
 local Reflection = require "funkin.backend.scripts.psych.reflection"
+local Resolve = require "funkin.backend.scripts.psych.resolve"
 local Gameplay = require "funkin.backend.scripts.psych.gameplay"
 local Notes = require "funkin.backend.scripts.psych.notes"
 local createRuntime
@@ -25,11 +26,10 @@ local function hexColor(color)
 	return color
 end
 
-local function installRuntimeShaders(interpreter, compat, gameProxy)
+local function installRuntimeShaders(interpreter, compat, api, gameProxy)
 	local runtimeShaders = compat.psychShaderBindings
 	local proxies, filters = {}, {}
-	local function create(_, name)
-		local shader = runtimeShaders.create(name)
+	local function wrap(shader)
 		if not shader then return end
 		local proxy = {}
 		-- Uniform writes on a shader that never compiled must be no-ops: Psych
@@ -56,7 +56,27 @@ local function installRuntimeShaders(interpreter, compat, gameProxy)
 		return object
 	end
 
-	gameProxy.createRuntimeShader = create
+	function gameProxy:createRuntimeShader(name)
+		return wrap(runtimeShaders.create(name))
+	end
+	function gameProxy:initLuaShader(name) return api.initLuaShader(name) end
+	gameProxy.runtimeShaders = {
+		remove = function(_, name) return runtimeShaders.invalidate(name) end
+	}
+	function gameProxy:getLuaObject(tag)
+		local object = compat:_owner(tag).objects[tag]
+		if not object then return end
+		return setmetatable({}, {
+			__index = function(_, key)
+				if key == "shader" then return wrap(runtimeShaders.share(tag, object)) end
+			end,
+			__newindex = function(_, key, value)
+				assert(key == "shader", "Unsupported HScript Lua object field")
+				if value == nil then runtimeShaders.remove(tag)
+				else runtimeShaders.attach(tag, object, assert(proxies[value], "Expected a Psych runtime shader")) end
+			end,
+		})
+	end
 	local class = {}
 	interpreter:bind("ShaderFilter", class)
 	interpreter:expose("openfl.filters.ShaderFilter", class)
@@ -81,7 +101,7 @@ end
 
 local function camera(compat, api, name, field, native)
 	local function actual()
-		local object = native or compat:_root(field)
+		local object = native or Resolve.camera(compat.state, field)
 		-- A PlayState under construction (or a substate) may not own a HUD camera
 		-- yet. Returning nil made `game.camHUD.height` nil, and mods that size
 		-- their own sprites from it died with
@@ -105,6 +125,21 @@ local function camera(compat, api, name, field, native)
 			return api.cameraFade(name, hexColor(color), duration, force, fadeIn)
 		end
 	}
+	proxy.flashSprite = setmetatable({}, {
+		__index = function(_, key)
+			local object = actual()
+			if key == "filters" and object and object.shader then return true end
+		end,
+		__newindex = function(_, key, value)
+			local object = actual()
+			if key == "filters" and proxy.setFilters then
+				proxy:setFilters(value)
+			elseif value == nil and object and (key == "__cacheBitmap" or key == "__cacheBitmapData"
+				or key == "__cacheBitmapData2" or key == "__cacheBitmapData3" or key == "__cacheBitmapColorTransform") then
+				object:clearPsychFilterBuffers()
+			end
+		end,
+	})
 	return setmetatable(proxy, {
 		__index = function(_, key)
 			local object = actual()
@@ -417,15 +452,58 @@ function HScript.install(compat, api)
 			camHUD = camera(compat, api, "hud", "camHUD"),
 			camOther = camera(compat, api, "other", "camOther")
 		}
+		local function hudGroup(first, second)
+			return {forEach = function(_, callback)
+				local healthBar = compat.state.healthBar
+				if not healthBar then return end
+				for _, key in ipairs({first, second}) do
+					local member = healthBar[key]
+					if member then
+						callback(setmetatable({}, {
+							__index = function(_, field)
+								if field == "alpha" then return member.alpha end
+							end,
+							__newindex = function(_, field, value)
+								assert(field == "alpha" and type(value) == "number", "Unsupported HScript HUD field")
+								member.alpha = value
+							end,
+						}))
+					end
+				end
+			end}
+		end
+		gameProxy.healthBarGroup = hudGroup("bg", "bar")
+		gameProxy.iconGroup = hudGroup("iconP1", "iconP2")
 		local flxG = {state = gameProxy, camera = camGame, width = game.width, height = game.height}
+		local resizeListeners = {}
+		flxG.signals = {gameResized = {
+			add = function(_, listener)
+				if type(listener) == "function" and not resizeListeners[listener] then
+					resizeListeners[listener] = function(w, h) listener(w, h) end
+					game.resized:add(resizeListeners[listener])
+				end
+			end,
+			remove = function(_, listener)
+				local registered = resizeListeners[listener]
+				if registered then
+					game.resized:remove(registered)
+					resizeListeners[listener] = nil
+				end
+			end,
+		}}
+		compat.disposePsychSignals = function()
+			for _, listener in pairs(resizeListeners) do game.resized:remove(listener) end
+			resizeListeners = {}
+		end
 		session:expose("flixel.FlxG", flxG)
 		session:bind("FlxG", flxG)
 		session:bind("game", gameProxy)
-		local setFilters, setShader = installRuntimeShaders(session, compat, gameProxy)
+		session:bind("trace", api.debugPrint)
+		local setFilters, setShader = installRuntimeShaders(session, compat, api, gameProxy)
 		local cameras = {[camGame] = "camGame", [gameProxy.camHUD] = "camHUD", [gameProxy.camOther] = "camOther"}
 		for proxy, name in pairs(cameras) do
 			rawset(proxy, "setFilters", function(_, filters)
-				setFilters("_runtimeShader" .. name, assert(compat:_root(name), "HScript camera unavailable"), filters)
+				setFilters("_runtimeShader" .. name, assert(Resolve.camera(compat.state, name), "HScript camera unavailable"), filters)
 			end)
 		end
 		installCameras(session, compat, flxG, cameras, setFilters)
@@ -530,37 +608,6 @@ function HScript.install(compat, api)
 		-- do the same instead of aborting onCreate.
 		Reflection.warn("addHaxeLibrary(" .. tostring(name) .. ") is not available; the script keeps running")
 		return false
-	end
-
-	-- Psych's own compiled layer, for scripts that need it. Separate from the
-	-- HScript path above because it runs Psych's code rather than interpreting
-	-- the script directly: `createScript` builds a FunkinLua, which registers the
-	-- 222 callbacks and then runs the source itself.
-	--
-	-- Lazy: most sessions never touch a Psych mod, and loading the shim costs a
-	-- 6,300-line chunk of table construction.
-	local function psychBindings()
-		return require("funkin.backend.scripts.psych.bindings")
-	end
-
-	-- Runs `source` as a Psych script. `script` is the engine's Script object,
-	-- when there is one; the Psych object is kept on it so the engine can reach
-	-- the callbacks it registered.
-	compat.psychRuntime = function(source, script)
-		local bindings = psychBindings()
-		local psychScript, err = bindings.runScript(compat, source)
-		if not psychScript and compat.psychWarn then
-			compat:psychWarn("Psych script failed: " .. tostring(err))
-		end
-		if script and psychScript then script.psychScript = psychScript end
-		return psychScript, err
-	end
-
-	compat.psychInstall = function(host)
-		local bindings = psychBindings()
-		local shim = bindings.loadShim(compat)
-		if not shim then return nil end
-		return shim.install(host)
 	end
 
 	return function(source)

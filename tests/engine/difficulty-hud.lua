@@ -65,15 +65,15 @@ end)
 check('Psych layout resolves only for the active mod with compatibility enabled', function()
  local savedLove, savedMods, savedPrefs = love, Mods, ClientPrefs
  local root = 'mods/fixture/'
- local dir = root .. 'data/hello'
+ local dir = root .. 'data/Hello'
  love = {filesystem = {
   getDirectoryItems = function(path)
-   if path == root .. 'data' then return {'hello'} end
-   if path == dir or path == dir .. '/' then return {'hello.json', 'hello-hard.json', 'events.json'} end
+   if path == root .. 'data' or path == root .. 'data/' then return {'Hello'} end
+   if path == dir or path == dir .. '/' then return {'Hello.json', 'HELLO-HARD.json', 'Hello-Normal.json', 'Hello-Very-Hard.json', 'events.json'} end
    return {}
   end,
   getInfo = function(path)
-   if path == dir .. '/hello.json' or path == dir .. '/hello-hard.json' then return {type = 'file'} end
+   if path:sub(1, #dir + 1) == dir .. '/' then return {type = 'file'} end
   end
  }}
  Mods = {root = 'mods', currentMod = 'fixture'}
@@ -82,11 +82,14 @@ check('Psych layout resolves only for the active mod with compatibility enabled'
  local disabled = Psych.chart('hello', 'normal')
  ClientPrefs.data.engineCompatibility = true
  local key, file = Psych.chart('hello', 'normal')
+ local customKey = Psych.chart('hello', 'Very Hard')
  local variants = Psych.difficulties('hello')
  local alias = Psych.alias('songs/hello/events.json')
+ local declared = require('funkin.backend.difficulties').forSong('hello', {'Very Hard'})
  love, Mods, ClientPrefs = savedLove, savedMods, savedPrefs
- assert(disabled == nil and native == nil and key == 'data/hello/hello' and file == dir .. '/hello.json')
- assert(table.concat(variants, ',') == 'Normal,hard' and alias == 'data/hello/events.json')
+ assert(disabled == nil and key == 'data/Hello/Hello' and file == dir .. '/Hello.json' and customKey == 'data/Hello/Hello-Very-Hard')
+ assert(table.concat(declared, ',') == 'Normal,Hard,Very Hard')
+ assert(table.concat(variants, ',') == 'Normal,hard,very-hard' and alias == 'data/Hello/events.json')
 end)
 check('difficulty colors support mod opt-out and overrides',function()
  local D=require 'funkin.backend.difficulties'
@@ -245,16 +248,36 @@ check('rolling inputs remain bounded and unsorted notes remain intact',function(
 end)
 
 if originalLove then
+ check('Psych audio uses the character voice suffix and combined player fallback', function()
+  local Psych = require 'funkin.backend.modding.psych'
+  local character = require 'funkin.backend.parser.character.psych'
+  local singer = character.parse({vocals_file = 'Lead', animations = {}, image = 'characters/part-a, characters/part-b'})
+  assert(singer.sprite == 'characters/part-a')
+  assert(table.concat(singer.spriteSheets, ',') == 'characters/part-a,characters/part-b')
+  local getVoices = paths.getVoices
+  paths.getVoices = function(song, suffix)
+   assert(song == 'probe')
+   return ({Lead = 'Voices-Lead.ogg', Player = 'Voices-Player.ogg',
+    Opponent = 'Voices-Opponent.ogg', combined = 'Voices.ogg'})[suffix or 'combined']
+  end
+  local player, opponent = Psych.vocals('probe', singer.psychVocalsFile)
+  local fallback, missing = Psych.vocals('probe', 'Missing', 'Missing')
+  paths.getVoices = getVoices
+  assert(player == 'Voices-Lead.ogg' and opponent == 'Voices-Opponent.ogg')
+  assert(fallback == 'Voices.ogg' and missing == nil)
+ end)
+
  check('Psych chart layout and scoped Lua callbacks work through the engine', function()
   local root, name, song = Mods.root, Mods.currentMod, 'compat-layout-fixture'
   local enabled = ClientPrefs.data.engineCompatibility
-  local dir = 'fixture-mods/psych/data/' .. song
+  local dir = 'fixture-mods/psych/data/Compat-Layout-Fixture'
   assert(love.filesystem.createDirectory(dir))
   assert(love.filesystem.createDirectory('fixture-mods/psych/shaders'))
   assert(love.filesystem.write('fixture-mods/psych/shaders/tint.frag', [[
 #pragma header
 uniform float amount;
-void main() {
+#define mainImage main
+void mainImage() {
  vec4 pixel = flixel_texture2D(bitmap, openfl_TextureCoordv);
  gl_FragColor = vec4(pixel.rgb * amount, pixel.a);
 }
@@ -265,8 +288,8 @@ void main() {
  #pragma body
 }
 ]]))
-  assert(love.filesystem.write(dir .. '/' .. song .. '-hard.json',
-   '{"song":{"song":"compat-layout-fixture","bpm":100,"speed":1,"notes":[{"mustHitSection":true,"sectionNotes":[[250,0,0]]}]}}'))
+  assert(love.filesystem.write(dir .. '/Compat-Layout-Fixture-HARD.json',
+   '{"song":{"song":"compat-layout-fixture","bpm":100,"speed":1,"notes":[{"mustHitSection":true,"sectionNotes":[[250,0,0],[260,1,0,5],[275,-1,"Legacy","one","two"]]}]}}'))
   assert(love.filesystem.write(dir .. '/events.json', '{"events":[[300,[["Test","one","two"]]]]}'))
   assert(love.filesystem.write(dir .. '/dialogue.json', '{"dialogue":[{"text":"Hola, café"}]}'))
   assert(love.filesystem.createDirectory('fixture-mods/psych/videos'))
@@ -289,9 +312,15 @@ function onCreate()
  makeGraphic('shaderTarget', 8, 8, 'FFFFFF')
  initLuaShader('tint')
  assert(setSpriteShader('shaderTarget', 'tint'))
- setShaderFloat('shaderTarget', 'amount', 0.5)
+ assert(setShaderFloat('shaderTarget', 'amount', 0.5))
+ assert(setShaderFloat('not-yet-created', 'amount', 0.5) == false)
+ assert(setSpriteShader('not-yet-created', 'tint') == false)
+ assert(makeGraphic('not-yet-created', 4, 4) == nil)
+ assert(addLuaSprite('not-yet-created') == nil)
+ assert(removeLuaSprite('not-yet-created') == nil)
 end
 function onEvent(name, a, b)
+ tween = 'script-local'
  lastEvent = name .. ":" .. a .. ":" .. b
  local x = getPropertyFromGroup('playerStrums', 0, 'x')
  noteTweenX('receptor', 4, x + 20, 0.25, 'linear')
@@ -382,12 +411,25 @@ function onEvent(name:String, a:String, b:String) {
   ClientPrefs.data.engineCompatibility = true
   Parser.clearCache(false)
   local ok, err = xpcall(function()
+   local stageDir = 'fixture-mods/psych/stages'
+   assert(love.filesystem.createDirectory(stageDir))
+   assert(love.filesystem.write(stageDir .. '/alias-probe.lua', 'error("Psych stage loaded as native Lua")'))
+   local stage = Stage('alias-probe')
+   assert(not stage.script)
+   stage:destroy()
    local chart = assert(Parser.getChart(song, 'Hard', {strict = true}))
-   assert(chart.notes.player[1].t == 250)
+   assert(#chart.notes.player == 2 and chart.notes.player[1].t == 250)
+   assert(chart.notes.player[2].k == 'No Animation')
+   local legacy
+   for _, item in ipairs(chart.events) do
+    if item.e == 'Legacy' then legacy = item end
+   end
+   assert(legacy and legacy.t == 275 and legacy.v[1] == 'one' and legacy.v[2] == 'two')
    local event = chart.events[#chart.events]
    assert(event.t == 300 and event.e == 'Test')
    local scripts, state = ScriptsHandler(), State()
    state.scripts = scripts
+   state.tween = Tween()
    state.camOther = Camera(0, 0, 8, 8)
    state.camOther:resize(8, 8, 1, 1, true)
    state.playerNotefield = Notefield(0, 0, 4, "default")
@@ -458,7 +500,54 @@ function onEvent(name:String, a:String, b:String) {
    assert(state.psychVariables.timerLoops == 1 and state.members[members + 1].x == 44)
    scripts:call('update', 0.125)
    assert(state.psychVariables.timerLoops == 2 and state.members[members + 1].x == 56)
+   local scale = vars.getPropertyFromGroup('strumLineNotes', 4, 'scale.x')
+   assert(type(scale) == 'number')
+   vars.makeLuaSprite('spaced tag')
+   vars.setProperty('spaced tag.y', false)
+   assert(vars.getProperty('spaced tag.y') == 0)
+   vars.scaleObject('spaced tag', 2, 3)
+   assert(vars.getProperty('spaced tag.scale.y') == 3)
+   vars.setProperty('spaced tag.scale[0]', 4)
+   assert(vars.getProperty('spaced tag.scale[0]') == 4)
+   assert(vars.getProperty('opponentCameraOffset[0]') == 0)
+   assert(not pcall(vars.rawset, {1}, 1, nil))
+   state.psychVariables.camOther = true
+   vars.runHaxeCode([[
+    trace("shader filter probe");
+    game.camOther.setFilters([new ShaderFilter(game.getLuaObject("shaderTarget").shader)]);
+   ]])
+   assert(state.camOther.shader ~= nil)
+   vars.removeSpriteShader("shaderTarget")
+   assert(state.camOther.shader:hasUniform("amount"))
+   vars.runHaxeCode("game.camOther.setFilters([]);")
+   state.psychVariables.camOther = nil
+   local listeners = #game.resized.listeners
+   vars.runHaxeCode([[
+    function onResize(w, h) { setVar("resizeWidth", w); }
+    FlxG.signals.gameResized.add(onResize);
+    FlxG.signals.gameResized.add(onResize);
+   ]])
+   assert(#game.resized.listeners == listeners + 1)
+   game.resized:dispatch(900, 500)
+   assert(state.psychVariables.resizeWidth == 900)
+   vars.runHaxeCode("FlxG.signals.gameResized.remove(onResize);")
+   assert(#game.resized.listeners == listeners)
+   local engineClear = table.clear
+   vars.table.clear = function() error('script-local clear') end
+   assert(table.clear == engineClear)
+   assert(not pcall(vars.table.clear))
+   local Psych = require 'funkin.backend.modding.psych'
+   local save = game.save.data.psychCompletedWeeks
+   game.save.data.psychCompletedWeeks = nil
+   assert(Psych.weekLocked({startUnlocked = false, weekBefore = 'preceding'}))
+   assert(not Psych.weekLocked({startUnlocked = false, weekBefore = ''}))
+   Psych.completeWeek('preceding')
+   assert(not Psych.weekLocked({startUnlocked = false, weekBefore = 'preceding'}))
+   game.save.data.psychCompletedWeeks = save
+   assert(vars.setPropertyFromGroup('strumLineNotes', 4, 'scale.x', scale + 0.25))
+   assert(player.receptors[1].scale.x == scale + 0.25)
    assert(state.psychVariables.tweenFinished and player.receptors[1].x == x + 20)
+   assert(type(state.tween.cancelTweensOf) == 'function' and vars.tween == 'script-local')
    local hit = scripts:event('onNoteHit', Events.NoteHit(player, note))
    assert(hit.cancelled and note.noAnimation)
    assert(vars.openCustomSubstate('overlay'))

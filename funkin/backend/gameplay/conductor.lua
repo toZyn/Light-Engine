@@ -40,7 +40,7 @@ end
 
 function Conductor:forceBPM(bpm) self.bpmOverride = bpm end
 
-function Conductor:update(songPos)
+function Conductor:update(songPos, seek)
 	self.prevTime = self.time
 
 	self.time = songPos or self.time
@@ -73,7 +73,13 @@ function Conductor:update(songPos)
 	self.beat.f = self.step.f / 4
 	self.measure.f = self.step.f / self.stepsPerMeasure
 
-	if self.step.i ~= olds then self.onStep:dispatch(self.step.i) end
+	local step = self.step.i
+	if step ~= olds then
+		-- Replay the steps crossed by a late frame. Large jumps are seeks,
+		-- so they dispatch only the destination.
+		local first = self.catchUpSteps and not seek and step > olds and step - olds <= 16 and olds + 1 or step
+		for index = first, step do self.onStep:dispatch(index) end
+	end
 	if self.beat.i ~= oldb then self.onBeat:dispatch(self.beat.i) end
 	if self.measure.i ~= oldm then self.onMeasure:dispatch(self.measure.i) end
 end

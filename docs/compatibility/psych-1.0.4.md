@@ -2,7 +2,19 @@
 
 Light Engine 0.7.0 includes compatibility improvements for Psych Engine 1.0.4 mods. Compatibility remains partial; this version does not claim to execute every Psych mod unchanged.
 
+Install an extracted mod as a folder under `mods/` and select it in Light Engine.
+Keep the original Psych folders, such as `data/`, `songs/`, `scripts/`, and
+`custom_events/`. Compatibility is enabled by default under Gameplay options.
+
 ## Included behavior
+
+- Chart and song folders resolve with their original letter case. Custom
+  difficulties can use Psych's display names, such as `Very Hard` for
+  `song-very-hard.json`. Legacy negative-lane event rows are imported as
+  events, and legacy numeric note types are decoded.
+- Split vocals use the `vocals_file` suffix from each character or the Psych
+  defaults `Voices-Player` and `Voices-Opponent`. A combined `Voices` track
+  is the player fallback. Instrumental-only charts skip vocals.
 
 - Lua keyboard/controller queries, strings, random helpers, file helpers and script enumeration.
 - Constructor globals, PlayState score/miss/hit counters and stage base character coordinates.
@@ -41,7 +53,44 @@ The implementation was checked with 36 native LÖVE 11.5 suites, 106 constructor
 
 The 0.7.0 API surface was additionally exercised through a Lua harness that boots the engine with LÖVE stubs using LuaJIT standard library semantics: every registered callback was checked for presence, and scripted scenarios covered reflection, instances, groups, tweens, timers, text, HUD, save data and note-skin selection.
 
-These checks execute isolated Psych Haxe source and a C++ zeroed-allocation probe. They do not run a complete compiled Psych executable. Complete-mod playback, physical Android touch, external storage behavior and Mali-G57 rendering have not been validated for this release.
+These checks execute isolated Psych Haxe source and a C++ zeroed-allocation probe. They do not run a complete compiled Psych executable. The native LÖVE suite also plays a synthetic mod with separate audio tracks and verifies note and custom event callbacks. Third-party mods, physical Android touch, external storage behavior and Mali-G57 rendering remain unverified.
+
+## GameBanana playback checks
+
+- [Chaos Nightmare](https://gamebanana.com/mods/359046), archive 751350.
+  “Phantasm” on Normal started from the “Inner Demons” week in both the official
+  Psych 1.0.4 Linux build and Light Engine. The stage script hid the opponent’s
+  receptors in both engines. Sampled camera coordinates agreed at several song
+  timestamps and differed at others. The runs used botplay and different
+  playback rates, so they do not establish frame-by-frame camera parity.
+- [Final Trouble](https://gamebanana.com/mods/443363), archive 981692.
+  Encore is a Freeplay track. The mod explicitly hides its week from Story Mode.
+  The five original fragment shaders compiled and rendered in a LÖVE probe.
+  Running the original VCR script at steps 547 and 799 applied and cleared both
+  camera filters. The original VCR, lights, uh and Bloom callbacks were also
+  checked directly at the steps that install their effects, with a resize and
+  script cleanup. The song’s final timer callback was checked separately against
+  the native health bar and icons. The full Encore chart also returned to Freeplay
+  with zero callback errors in a 6× botplay run. The stock mod archive remained
+  unchanged.
+
+  Scripts can inspect the remaining pending notes during playback, move notes
+  between sides, retime them, change their duration, or remove them. Queue
+  edits belong to the current play session and preserve the cached chart.
+  Active hold durations can also be changed. Individual Psych sustain segments
+  still lack separate objects in Light Engine. Some assets referenced by this
+  third-party release are absent from the downloaded archive.
+
+During Psych playback, a late frame dispatches up to 16 crossed step callbacks.
+Explicit seeks and larger jumps dispatch only the destination. This keeps short
+frame stalls from skipping exact-step triggers without replaying a song section
+after a seek.
+
+The engine suite checks shader attachment and removal, script globals that
+collide with engine fields, script-local standard libraries, and week unlock
+prerequisites. For a third-party run, check the script failure log and compare
+observable state around the feature under test. A song that keeps playing can
+still have a missing effect or a repeatedly failing callback.
 
 ## Structural notes
 

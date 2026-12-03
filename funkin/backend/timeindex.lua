@@ -2,8 +2,8 @@ local SceneJob = require "funkin.backend.scenejob"
 local TimeIndex = {}
 TimeIndex.__index = TimeIndex
 
-function TimeIndex.lowerBound(list, time)
-	local lo, hi = 1, #list + 1
+function TimeIndex.lowerBound(list, time, first)
+	local lo, hi = first or 1, #list + 1
 	while lo < hi do
 		local mid = math.floor((lo + hi) / 2)
 		if list[mid].t < time then lo = mid + 1 else hi = mid end

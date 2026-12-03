@@ -111,6 +111,7 @@ end
 function Notefield:makeNotesFromChart(notes)
 	self:flushRemovedNotes()
 	self.chartNotes = notes
+	self.psychOwnedQueue, self.psychQueueNeedsSort = nil, nil
 	self.chartIndex = 1
 	self.lastSpawnTime = -math.huge
 	TimeIndex.sort(self.chartNotes)
@@ -138,6 +139,11 @@ function Notefield:seekTo(timeSec)
 	self.chartIndex = 1
 	self.lastSpawnTime = -math.huge
 	if self.chartNotes then
+		if self.psychQueueNeedsSort then
+			TimeIndex.sort(self.chartNotes)
+			self.psychQueueNeedsSort = nil
+			if self.state then self.state.psychPendingNotes = nil end
+		end
 		self.chartIndex = TimeIndex.lowerBound(self.chartNotes, targetMs - 5)
 	end
 	if self.activeNotes then
@@ -272,6 +278,7 @@ function Notefield:copyNotesFromNotefield(notefield)
 				l = chartNote.l,
 				k = chartNote.k,
 				gf = chartNote.gf,
+				animSuffix = chartNote.animSuffix,
 				character = chartNote.character
 			}
 		end
@@ -354,6 +361,16 @@ function Notefield:update(dt)
 				local note = Note(chartNote.t / 1000, chartNote.d % 4, sustainTime, chartNote.k, self.skin)
 				note.parent = self
 				note.gf = chartNote.gf
+				note.animSuffix = chartNote.animSuffix
+				if note.animSuffix ~= nil or chartNote.psychProperties then
+					local psychNotes = require "funkin.backend.scripts.psych.notes"
+					local player = self.state and self.state.playerNotefield
+					if note.animSuffix ~= nil then psychNotes.applyType(note, chartNote.k, self == player) end
+					if chartNote.psychProperties then
+						local proxy = psychNotes.note(note, player, self.state)
+						for key, value in pairs(chartNote.psychProperties) do proxy[key] = value end
+					end
+				end
 
 				table.insert(self.activeNotes, note)
 				self.chartIndex = self.chartIndex + 1

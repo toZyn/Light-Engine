@@ -139,14 +139,20 @@ function Compat:_setFromGroup(group, index, property, value, allowMaps, allowIns
 	return Reflection.set(member, property, value)
 end
 
-function Compat:_object(tag)
+function Compat:_object(tag, optional)
 	self:_active()
-	local _, _, object = self:_resolve(tag)
-	if not object then fail("missing object: " .. tostring(tag)) end
+	local object
+	if self.script._psych then
+		object = resolver().get(self, tag)
+	else
+		local _, _, value = self:_resolve(tag)
+		object = value
+	end
+	if not object and not optional then fail("missing object: " .. tostring(tag)) end
 	return object
 end
 
-function Compat:_owned(tag)
+function Compat:_owned(tag, optional)
 	self:_active()
 	local object = self.objects[tag]
 	if object then return object end
@@ -164,7 +170,7 @@ function Compat:_owned(tag)
 			return context.objects[tag]
 		end
 	end
-	fail("sprite tag is not owned by this context: " .. tostring(tag))
+	if not optional then fail("sprite tag is not owned by this context: " .. tostring(tag)) end
 end
 
 function Compat:_remove(tag, destroy)
@@ -179,7 +185,8 @@ function Compat:_remove(tag, destroy)
 			end
 		end
 	end
-	local object = self:_owned(tag)
+	local object = self:_owned(tag, self.script._psych ~= nil)
+	if not object then return end
 	if self.added[tag] then self.state:remove(object); self.added[tag] = nil end
 	if destroy then
 		object:destroy()
@@ -192,11 +199,19 @@ end
 
 function Compat:_sprite(tag, image, x, y, animated)
 	self:_active()
-	if type(tag) ~= "string" or not tag:match("^[%a_][%w_]*$") then fail("sprite tag must be an identifier") end
+	local psych = self.script._psych ~= nil
+	if psych and type(tag) == "string" then tag = tag:gsub("%.", "") end
+	if type(tag) ~= "string" or tag == "" or (not psych and not tag:match("^[%a_][%w_]*$")) then
+		fail("invalid sprite tag")
+	end
 	local asset
 	if image and image ~= "" then
 		asset = animated and paths.getAtlas(image) or paths.getImage(image)
-		if not asset then fail("missing " .. (animated and "atlas" or "image") .. ": " .. image) end
+		if not asset then
+			local message = "missing " .. (animated and "atlas" or "image") .. ": " .. image
+			if not psych then fail(message) end
+			self:psychWarn(message)
+		end
 	end
 	local object = Sprite(x or 0, y or 0)
 	if asset then
@@ -437,7 +452,8 @@ function Compat.new(state, script, psych)
 	api.makeAnimatedLuaSprite = function(tag, image, x, y) return self:_sprite(tag, image, x, y, true) end
 	api.makeGraphic = function(tag, width, height, color)
 		local owner = self:_owner(tag)
-		local sprite = owner:_owned(tag)
+		local sprite = owner:_owned(tag, psych)
+		if not sprite then return end
 		positive(width, "graphic width"); positive(height, "graphic height")
 		if width % 1 ~= 0 or height % 1 ~= 0 then fail("graphic dimensions must be integers") end
 		local hex = tostring(color or "FFFFFF"):gsub("^#", ""):gsub("^0[xX]", "")
@@ -454,7 +470,8 @@ function Compat.new(state, script, psych)
 	end
 	api.addLuaSprite = function(tag, front)
 		local owner = self:_owner(tag)
-		local sprite = owner:_owned(tag)
+		local sprite = owner:_owned(tag, psych)
+		if not sprite then return end
 		if owner.added[tag] then
 			if psych then return sprite end
 			self.state:remove(sprite)
@@ -465,14 +482,25 @@ function Compat.new(state, script, psych)
 	end
 	api.removeLuaSprite = function(tag, destroy) return self:_remove(tag, destroy ~= false) end
 	api.getObjectOrder = function(tag)
-		local sprite = self:_object(tag)
+		local sprite = psych and resolver().get(self, tag) or nil
+		if not psych then sprite = self:_object(tag) end
+		if psych and not sprite then
+			local character = ({boyfriendGroup = "boyfriend", dadGroup = "dad", gfGroup = "gf"})[tag]
+			if character and self.state[character] then sprite = self.state.stage end
+		end
 		for i, member in ipairs(self.state.members) do if member == sprite then return i - 1 end end
 		return -1
 	end
 	api.setObjectOrder = function(tag, index)
 		local owner = self:_owner(tag)
 		local sprite = owner:_owned(tag)
-		positive(index, "object order", true)
+		if psych then
+			if type(index) ~= "number" or index ~= index or math.abs(index) == math.huge then
+				fail("object order must be finite")
+			end
+		else
+			positive(index, "object order", true)
+		end
 		-- Psych clamps the requested order instead of throwing: mods routinely pass
 		-- an index computed from members that are not in the group yet.
 		local limit = #self.state.members
@@ -716,6 +744,7 @@ end
 
 function Compat:dispose()
 	if self.disposed then return end
+	if self.disposePsychSignals then self.disposePsychSignals() end
 	if self.disposePsychCutscene then self.disposePsychCutscene() end
 	if self.disposePsychShaders then self.disposePsychShaders() end
 	if self.disposePsychCameras then self.disposePsychCameras() end

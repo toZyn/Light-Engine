@@ -1,6 +1,6 @@
 -- Runs Psych Engine's own compiled Lua layer on top of the engine's natives.
 --
--- `runtime.lua` is Haxe output: it is the whole of Psych's `psychlua` package,
+-- The shim tested by tools/check_psych_shim.py is Haxe output: it is the whole of Psych's `psychlua` package,
 -- compiled by tools/build_psych_lua.py. What it does on the Lua side is call
 -- `Lua_helper.add_callback(state, name, fn)` for each of its 222 callbacks, and
 -- then call those functions by name when the song fires an event.
@@ -245,27 +245,7 @@ function PsychBindings.loadShim(compat)
 		source = compat.psychShimSourceFor()
 		if source then compat.psychShimSource = source end
 	end
-	if not source then
-		-- Same loader the engine uses for its own compiled runtime, so a packaged
-		-- build and a source checkout both find the file.
-		local path = "funkin/backend/scripts/psych/shim.lua"
-		local chunkLoader = love and love.filesystem and love.filesystem.load
-		if chunkLoader then
-			local chunk = chunkLoader(path)
-			if not chunk then
-				loaded = false
-				return nil
-			end
-			return PsychBindings.runShim(compat, chunk)
-		end
-		local handle = io and io.open and io.open(path, "r")
-		if not handle then
-			loaded = false
-			return nil
-		end
-		source = handle:read("*a")
-		handle:close()
-	end
+	if not source then return nil end
 	return PsychBindings.runShim(compat, source)
 end
 
@@ -322,16 +302,6 @@ function PsychBindings.runShim(compat, chunkOrSource)
 		return nil
 	end
 
-	-- A load that failed for want of the engine globals is retried once the host
-	-- can supply the compiled source. Guarded by a flag rather than by "no source
-	-- yet", which is true on exactly the retry as well.
-	if compat and compat.psychShimSourceFor and not compat.psychShimRetried then
-		compat.psychShimRetried = true
-		local retry = compat.psychShimSourceFor()
-		if retry then
-			return PsychBindings.runShim(compat, retry)
-		end
-	end
 
 	loaded = {
 		install = scope.lightPsychInstall,
@@ -350,50 +320,6 @@ function PsychBindings.runShim(compat, chunkOrSource)
 		return shared.LuaL.newstate()
 	end
 	return loaded
-end
-
---- Runs `source` as a Psych script.
---
--- Returns the script object on success. The caller owns it and must keep it
--- alive: the 128 callbacks registered during construction live on it.
-function PsychBindings.runScript(compat, source)
-	local shim = PsychBindings.loadShim(compat)
-	if not shim or not shim.createScript then
-		return nil, "Psych shim unavailable"
-	end
-	local ok, script = pcall(shim.createScript, source)
-	if not ok then
-		return nil, tostring(script)
-	end
-	if script == nil then
-		return nil, "Psych script did not build"
-	end
-	return script
-end
-
-
---- Builds the loader Script:new should use for a Psych `.lua` script.
---
--- The engine's load order is fixed: loader -> setfenv -> configure -> chunk().
--- `configure` is where the script receives its compatibility object, so a
--- FunkinLua cannot be built at loader time. The loader therefore returns the
--- *chunk*, which the engine runs after configure -- the first moment Psych's
--- runtime exists.
---
--- Returns nil plus a message when the shim is missing, so such a script fails
--- like a syntax error instead of quietly doing nothing.
-function PsychBindings.scriptLoader(compat)
-	local shim = PsychBindings.loadShim(compat)
-	if not shim or not shim.createScript then
-		return nil, "Psych shim unavailable"
-	end
-	return function(script, source)
-		return function()
-			local runtime = script and script._psych and script._psych.psychRuntime
-			if not runtime then return end
-			runtime(source, script)
-		end
-	end
 end
 
 return PsychBindings

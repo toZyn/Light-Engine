@@ -1,4 +1,5 @@
 local Character = Sprite:extend("Character")
+local FrameCollection = loxreq "animation.frame.collection"
 
 Character.directions = {"left", "down", "up", "right"}
 Character.editorMode = false
@@ -80,7 +81,16 @@ function Character:new(x, y, char, isPlayer, deferScript)
 	if hasAnimAtlas then
 		self._animAtlas = AnimateAtlas(0, 0, paths.getAnimateAtlas(spriteName))
 	elseif hasSheetAtlas then
-		self:setFrames(paths.getAtlas(spriteName, not data.antialiasing))
+		local atlas = paths.getAtlas(spriteName, not data.antialiasing)
+		if atlas and data.spriteSheets and #data.spriteSheets > 1 then
+			local combined = FrameCollection(atlas.texture)
+			combined:addCollection(atlas)
+			for index = 2, #data.spriteSheets do
+				combined:addCollection(paths.getAtlas(data.spriteSheets[index]))
+			end
+			atlas = combined
+		end
+		self:setFrames(atlas)
 	else
 		Logger.log("error", "Character \"" .. char .. "\" has invalid image path: \"" .. fullpath .. "\"")
 		self.exists = false
@@ -102,6 +112,7 @@ function Character:new(x, y, char, isPlayer, deferScript)
 	self.flipX = data.flip_x == true
 	self.antialiasing = ClientPrefs.data.antialiasing and data.antialiasing ~= false
 	self.voiceSuffix = data.voice_suffix or char
+	self.psychVocalsFile = data.psychVocalsFile
 
 	local atlasAdded = {}
 	if data.animations and #data.animations > 0 then

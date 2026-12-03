@@ -105,10 +105,26 @@ function Controls.install(ctx, api, psych)
 	end
 	api.addLuaText = function(tag) text(tag); return api.addLuaSprite(tag, true) end
 	api.removeLuaText = function(tag, destroy) text(tag); return api.removeLuaSprite(tag, destroy) end
-	api.setTextString = function(tag, value) local object = text(tag); object.content = content(value); object:__updateDimension() end
+	api.setTextString = function(tag, value)
+		local object
+		if psych then
+			ctx:_active()
+			object = require("funkin.backend.scripts.psych.resolve").get(ctx, tag)
+			if type(object) ~= "table" or type(object.is) ~= "function" or not object:is(Text) then return false end
+		else
+			object = text(tag)
+		end
+		object.content = content(value)
+		object:__updateDimension()
+		if psych then return true end
+	end
 	api.setTextColor = function(tag, color) text(tag).color = rgb(color) end
 	api.setTextAlignment = function(tag, alignment)
 		local object = text(tag)
+		if psych then
+			alignment = tostring(alignment or "left"):lower():match("^%s*(.-)%s*$")
+			if alignment ~= "right" and alignment ~= "center" and alignment ~= "justify" then alignment = "left" end
+		end
 		if alignment ~= "left" and alignment ~= "center" and alignment ~= "right" and alignment ~= "justify" then fail("unsupported text alignment: " .. tostring(alignment)) end
 		object.alignment = alignment
 	end

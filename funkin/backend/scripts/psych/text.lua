@@ -58,7 +58,8 @@ function Text.install(compat, api)
 		local text = object(compat, tag)
 		if not text then missing("setTextBorder", tag); return false end
 		local styleName = tostring(style or "outline"):lower():match("^%s*(.-)%s*$")
-		local kind = (tonumber(size) or 0) > 0 and (borderStyles[styleName] or "normal") or "none"
+		size = tonumber(size) or 0
+		local kind = size > 0 and (borderStyles[styleName] or "normal") or "none"
 		local outline = text.outline
 		outline.style = kind == "simple" and "simple" or "normal"
 		outline.width = kind == "none" and 0 or size

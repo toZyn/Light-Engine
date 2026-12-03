@@ -33,12 +33,14 @@ end
 function Reflection.split(path)
 	if type(path) ~= "string" then return nil end
 	local parts = {}
-	local head, rest = path:match("^([^%[]*)(.*)$")
-	for token in head:gmatch("[^%.]+") do
-		parts[#parts + 1] = token:match("^%s*(.-)%s*$")
-	end
-	for index in rest:gmatch("%[([^%]]*)%]") do
-		parts[#parts + 1] = {index = tonumber(index) or 0}
+	for token in path:gmatch("[^%.]+") do
+		local field, indices = token:match("^([^%[]*)(.*)$")
+		field = field:match("^%s*(.-)%s*$")
+		if field ~= "" then parts[#parts + 1] = field end
+		for index in indices:gmatch("%[([^%]]*)%]") do
+			local number = tonumber(index)
+			parts[#parts + 1] = number and {index = number} or index
+		end
 	end
 	return parts
 end
@@ -63,7 +65,8 @@ function Reflection.assign(object, key, value)
 end
 
 function Reflection.get(object, key)
-	if object == nil then return nil end
+	local kind = type(object)
+	if kind ~= "table" and kind ~= "userdata" then return Reflection.field(object, key) end
 	if object.__psychGetField then
 		local value, found = object:__psychGetField(key)
 		if found then return value end
@@ -76,7 +79,11 @@ function Reflection.get(object, key)
 end
 
 function Reflection.set(object, key, value)
-	if object == nil then return value end
+	local kind = type(object)
+	if kind ~= "table" and kind ~= "userdata" then return value end
+	if type(value) == "boolean" and type(Reflection.field(object, key)) == "number" then
+		value = value and 1 or 0
+	end
 	if object.__psychSetField then
 		if object:__psychSetField(key, value) then return value end
 	end
@@ -84,12 +91,20 @@ function Reflection.set(object, key, value)
 	return Reflection.assign(object, key, value)
 end
 
+local function arrayKey(object, index)
+	if index < 2 and index >= 0 and type(object) == "table" and Point
+		and type(object.is) == "function" and object:is(Point) then
+		return index == 0 and "x" or "y"
+	end
+	return index + 1
+end
+
 function Reflection.walk(root, parts, last, create)
 	local object = root
 	for index = 1, last - 1 do
 		if object == nil then return nil end
 		local part = parts[index]
-		if type(part) == "table" then object = object[part.index + 1]
+		if type(part) == "table" then object = Reflection.get(object, arrayKey(object, part.index))
 		else object = Reflection.get(object, part) end
 	end
 	return object
@@ -98,7 +113,9 @@ end
 function Reflection.readPath(root, parts)
 	if not parts or #parts == 0 then return nil end
 	local object = Reflection.walk(root, parts, #parts, false)
-	return Reflection.get(object, parts[#parts])
+	local key = parts[#parts]
+	if type(key) == "table" then key = arrayKey(object, key.index) end
+	return Reflection.get(object, key)
 end
 
 function Reflection.writePath(root, parts, value)
@@ -106,7 +123,7 @@ function Reflection.writePath(root, parts, value)
 	local object = Reflection.walk(root, parts, #parts, false)
 	local key = parts[#parts]
 	if type(key) == "table" then
-		if object then object[key.index + 1] = value end
+		if object then Reflection.set(object, arrayKey(object, key.index), value) end
 		return value
 	end
 	return Reflection.set(object, key, value)

@@ -39,7 +39,11 @@ local function translate(source, vertex)
 	-- must receive it as a parameter: effect() parameters are not visible inside a
 	-- separate top-level function, which failed to compile with
 	-- "ERROR: 'bitmap' : undeclared identifier".
-	local rewritten, mains = source:gsub("void%s+main%s*%(%s*%)%s*{", "void psychMain(Image bitmap) {")
+	local alias = source:match("#%s*define%s+([%a_][%w_]*)%s+main%s*[%c]")
+	local entry = alias or "main"
+	if alias then source = source:gsub("#%s*define%s+" .. alias .. "[^\n]*", "") end
+	source = source:gsub("void%s+" .. entry .. "%s*%(%s*void%s*%)", "void " .. entry .. "()")
+	local rewritten, mains = source:gsub("void%s+" .. entry .. "%s*%(%s*%)%s*{", "void psychMain(Image bitmap) {")
 	if mains ~= 1 then error("Psych fragment shader must declare one void main()", 2) end
 	local declaration = vertex and "varying vec2 psychUV;\n" or ""
 	-- `bitmap` is OpenFL's name for the sampled image. LÖVE only exposes it as
@@ -168,7 +172,7 @@ function Shaders.install(compat, api)
 
 	api.setSpriteShader = function(tag, name)
 		compat:_active()
-		local object = compat:_object(tag)
+		local object = compat:_object(tag, true)
 		if not object then return false end
 		-- A shader that fails to compile must not take the whole script with it:
 		-- Psych mods attach optional effects and only need the sprite to keep drawing.
@@ -199,6 +203,19 @@ function Shaders.install(compat, api)
 			loose[shader] = true
 			return shader
 		end,
+		invalidate = function(name)
+			local existed = sources[name] ~= nil
+			sources[name] = nil
+			return existed
+		end,
+		share = function(tag, object)
+			local entry = targets[tag]
+			if not entry or entry.object ~= object or entry.shader ~= object.shader then return end
+			-- Camera filters can keep using a sprite shader after the sprite detaches.
+			entry.owned = false
+			loose[entry.shader] = true
+			return entry.shader
+		end,
 		attach = function(tag, object, shader)
 			assert(loose[shader], "HScript shader is not owned by this script")
 			attach(tag, object, shader, false)
@@ -216,26 +233,35 @@ function Shaders.install(compat, api)
 
 	local function send(tag, uniform, ...)
 		compat:_active()
-		local entry = assert(targets[tag], "No Psych shader attached to " .. tostring(tag))
-		assert(entry.shader:hasUniform(uniform), "Unknown Psych shader uniform " .. tostring(uniform))
+		local entry = targets[tag]
+		if not entry then return false end
+		if type(uniform) ~= "string" then return false end
+		if not entry.shader:hasUniform(uniform) then
+			if not entry.missingUniforms then entry.missingUniforms = {} end
+			if not entry.missingUniforms[uniform] then
+				entry.missingUniforms[uniform] = true
+				compat:psychWarn("Unknown shader uniform " .. tostring(uniform) .. " on " .. tostring(tag))
+			end
+			return false
+		end
 		entry.shader:send(uniform, ...)
 		entry.uniforms[uniform] = select(1, ...)
+		return true
 	end
-	api.setShaderFloat = function(tag, uniform, value) send(tag, uniform, value) end
+	api.setShaderFloat = send
 	api.setShaderBool = api.setShaderFloat
 	api.setShaderInt = api.setShaderFloat
 	local function sendArray(tag, uniform, values)
 		assert(type(values) == "table", "Expected a shader uniform array")
 		if values.length then
-			send(tag, uniform, unpack(values, 0, values.length - 1))
-		else
-			send(tag, uniform, unpack(values))
+			return send(tag, uniform, unpack(values, 0, values.length - 1))
 		end
+		return send(tag, uniform, unpack(values))
 	end
 	api.setShaderFloatArray, api.setShaderIntArray, api.setShaderBoolArray = sendArray, sendArray, sendArray
 	api.setShaderSampler2D = function(tag, uniform, image)
 		local texture = assert(paths.getImage(image), "Missing Psych shader image: " .. tostring(image))
-		send(tag, uniform, texture)
+		return send(tag, uniform, texture)
 	end
 	local function getUniform(tag, uniform)
 		local entry = targets[tag]

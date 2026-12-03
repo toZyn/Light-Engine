@@ -1,11 +1,25 @@
 local Aliases = {}
+local AnimationController = loxreq "animation"
+local Animation = loxreq "animation.instance"
 local Hud = require "funkin.backend.scripts.psych.hud"
 
 local function readOnly(get)
 	return {get = get}
 end
 
+local function cameraOffsets(character)
+	return readOnly(function(state)
+		local data = state.stage and state.stage.data
+		local config = data and data.characters[character]
+		return config and config.cameraOffsets or {0, 0}
+	end)
+end
+
 Aliases.playstate = {
+	songSpeed = readOnly(function(state) return state.playerNotefield and state.playerNotefield.speed or 1 end),
+	boyfriendCameraOffset = cameraOffsets("bf"),
+	opponentCameraOffset = cameraOffsets("dad"),
+	girlfriendCameraOffset = cameraOffsets("gf"),
 	camFollowPos = {get = function(state) return state.camFollow end,
 		set = function(state, value) state.camFollow = value end},
 	camGame = {get = function(state) return state.camGame or game.camera end,
@@ -71,6 +85,10 @@ Aliases.sprite = {
 }
 
 Aliases.animation = {
+	frameName = readOnly(function(controller)
+		local frame = controller:getCurrentFrame()
+		return frame and frame.name
+	end),
 	curAnimName = readOnly(function(controller)
 		return controller.curAnim and controller.curAnim.name or nil
 	end),
@@ -85,7 +103,12 @@ Aliases.animation = {
 	end),
 }
 
+Aliases.animationFrame = {
+	curFrame = readOnly(function(animation) return math.floor(animation.frame) - 1 end),
+}
+
 Aliases.character = {
+	imageFile = readOnly(function(character) return character.data and character.data.sprite end),
 	curCharacter = {get = function(character) return character.char end,
 		set = function(character, value) character.char = value end},
 	healthIcon = {field = "icon"},
@@ -136,14 +159,35 @@ Aliases.text = {
 		end},
 }
 
+Aliases.healthBar = setmetatable({
+	percent = readOnly(function(object) return object.bar.percent end),
+	width = readOnly(function(object) return object.bar.width end),
+	height = readOnly(function(object) return object.bar.height end),
+	flipX = {get = function(object) return object.bar.flipX end,
+		set = function(object, value) object.bar.flipX = value end},
+}, {__index = Aliases.sprite})
+
+Aliases.camera = {
+	_fxShakeIntensity = {field = "__shakeIntensity"},
+	_fxShakeDuration = {field = "__shakeDuration"},
+	initialZoom = readOnly(function() return 1 end),
+	scaleX = readOnly(function() return 1 end),
+	scaleY = readOnly(function() return 1 end),
+}
+
 local function group(object)
 	if object == nil then return nil end
 	if type(object) ~= "table" then return nil end
 	if object.__psychAlias then return object.__psychAlias end
 	if type(object.is) ~= "function" then return nil end
+	if Camera and object:is(Camera) then return Aliases.camera end
+	if HealthBar and object:is(HealthBar) then
+		return Aliases.healthBar
+	end
 	if Character and object:is(Character) then return Aliases.character end
 	if Text and object:is(Text) then return Aliases.text end
 	if AnimationController and object:is(AnimationController) then return Aliases.animation end
+	if Animation and object:is(Animation) then return Aliases.animationFrame end
 	if Object and object:is(Object) then return Aliases.sprite end
 	return nil
 end

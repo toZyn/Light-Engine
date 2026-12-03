@@ -183,3 +183,148 @@ check("Psych note textures and score counters work in both note-hit callbacks", 
 	state.playerNotefield:destroy()
 	state.enemyNotefield:destroy()
 end)
+
+check('Psych step callbacks catch up after a late frame without replaying a seek', function()
+	local conductor = Conductor({Parser.newTimeChange(0, 120)})
+	conductor.catchUpSteps = true
+	local steps = {}
+	conductor.onStep:add(function(step) steps[#steps + 1] = step end)
+	local music = game.sound.music
+	game.sound.music = {time = 0.51}
+	conductor:update(510)
+	game.sound.music.time = 20.01
+	conductor:update(20010)
+	game.sound.music.time = 20.51
+	conductor:update(20510, true)
+	game.sound.music = music
+	conductor:destroy()
+	assert(table.concat(steps, ',') == '1,2,3,4,160,164')
+end)
+
+check('Psych mod plays from its original folders with split voices and custom scripts', function()
+	local root, current = Mods.root, Mods.currentMod
+	local mod = 'tests-gameplay-mods/psych'
+	local song = 'compat-playback'
+	local data, audio = mod .. '/data/Compat-Playback', mod .. '/songs/Compat-Playback'
+	assert(love.filesystem.createDirectory(data))
+	assert(love.filesystem.createDirectory(audio))
+	assert(love.filesystem.createDirectory(mod .. '/custom_events'))
+	assert(love.filesystem.write(data .. '/Compat-Playback-VERY-HARD.json', [=[
+{"song":"compat-playback","format":"psych_v1","stage":"stage","player1":"bf","player2":"dad",
+"gfVersion":"gf","bpm":100,"speed":1,"needsVoices":true,
+"notes":[{"mustHitSection":true,"sectionNotes":[[250,0,0,1],[500,2,0,"Pending"],[20000,2,0],[21000,0,0]]}],
+"events":[[300,[["Playback Probe","original","layout"]]]]}
+]=]))
+	assert(love.filesystem.write(data .. '/probe.lua', [[
+function onCreate()
+	assert(getProperty('unspawnNotes.length') == 4)
+	assert(getPropertyFromGroup('unspawnNotes', 0, 'noteType') == "Alt Animation")
+	assert(getPropertyFromGroup('unspawnNotes', 1, 'noteType') == "Pending")
+	setPropertyFromGroup('unspawnNotes', 1, 'mustPress', false)
+	setPropertyFromGroup('unspawnNotes', 1, 'noteData', 1)
+	setPropertyFromGroup('unspawnNotes', 1, 'ignoreNote', true)
+end
+function onCreatePost()
+	assert(getPropertyFromClass('Conductor', 'safeZoneOffset') > 0)
+	assert(type(getPropertyFromClass('flixel.FlxG', 'camera.scroll.x')) == "number")
+	assert(getProperty('camHUD._fxShakeIntensity') == 0)
+	assert(setTextString("borderProbe", "before creation") == false)
+	makeLuaText("borderProbe", "probe", 100, 0, 0)
+	assert(setTextString("borderProbe", "after creation"))
+	setTextAlignment("borderProbe", "CENTER")
+	assert(getProperty("borderProbe.alignment") == "center")
+	setTextAlignment("borderProbe")
+	assert(getProperty("borderProbe.alignment") == "left")
+	assert(setTextBorder("borderProbe", "4", "ffbb00"))
+	assert(getProperty("borderProbe.borderSize") == 4)
+	setVar("fixtureCreated", true)
+end
+function goodNoteHit(index, direction, noteType)
+	assert(index >= 0)
+	assert(noteType == "Alt Animation")
+	assert(getPropertyFromGroup('notes', index, 'animSuffix') == "-alt")
+	assert(getPropertyFromGroup('notes', index, 'noteData') == direction)
+	setVar("fixtureHit", true)
+end
+]]))
+	assert(love.filesystem.write(mod .. '/custom_events/Playback Probe.lua', [[
+function onEvent(name, first, second)
+	if name ~= "Playback Probe" then return end
+	assert(getProperty('unspawnNotes.length') == 2)
+	assert(getPropertyFromGroup('unspawnNotes', 0, 'strumTime') == 20000)
+	setPropertyFromGroup('unspawnNotes', 0, 'mustPress', false)
+	setPropertyFromGroup('unspawnNotes', 0, 'strumTime', 3000)
+	setPropertyFromGroup('unspawnNotes', 0, 'sustainLength', 500)
+	removeFromGroup('unspawnNotes', 1)
+	assert(getProperty('unspawnNotes.length') == 1)
+	setVar("fixtureEvent", first .. " " .. second)
+end
+]]))
+	local tracks = {Inst = 'Inst', ['Voices-Player'] = 'Voices-bf', ['Voices-Opponent'] = 'Voices-dad'}
+	for destination, original in pairs(tracks) do
+		assert(love.filesystem.write(audio .. '/' .. destination .. '.ogg',
+			assert(love.filesystem.read('assets/songs/bopeebo/' .. original .. '.ogg'))))
+	end
+
+	Mods.root, Mods.currentMod = 'tests-gameplay-mods', 'psych'
+	local ok, err = xpcall(function()
+		local state = PlayState(false, song, 'Very Hard')
+		state:preload()
+		paths.async.stop()
+		game.switchState(state, true)
+		game.update(0)
+		assert(state.psychVariables.fixtureCreated)
+		local player = state.playerNotefield
+		assert(#player.chartNotes == 3)
+		local opponent = state.enemyNotefield
+		assert(#opponent.chartNotes == 1 and opponent.chartNotes[1].d == 1)
+		opponent.time = 0.5
+		opponent:update(0)
+		assert(opponent.activeNotes[1].ignoreNote)
+		assert(PlayState.SONG.notes.player[2].d == 2)
+		assert(player.vocals and state.enemyNotefield.vocals and player.vocals ~= state.enemyNotefield.vocals)
+		player.time = 0.25
+		player:update(0)
+		local note = assert(player:getNotes(0.25)[1])
+		state:playSong(0.25)
+		assert(game.sound.music:isPlaying() and player.vocals:isPlaying())
+		state:goodNoteHit(note, 0.25)
+		assert(state.psychVariables.fixtureHit)
+		state:executeEvent(state.events[#state.events])
+		assert(state.psychVariables.fixtureEvent == 'original layout')
+		assert(#player.chartNotes == 1 and #opponent.chartNotes == 2)
+		assert(PlayState.SONG.notes.player[3].t == 20000 and PlayState.SONG.notes.player[3].l == 0)
+		opponent.time = 3
+		opponent:update(0)
+		local hold = assert(opponent.activeNotes[#opponent.activeNotes])
+		assert(hold.time == 3 and hold.sustainTime == 0.5 and hold.sustain)
+		local probe
+		for _, script in ipairs(state.scripts.scripts) do
+			if script.path:match('/probe.lua$') then probe = script; break end
+		end
+		assert(probe.variables.getProperty('unspawnNotes.length') == 0)
+		local index = probe._psych.psychNoteIndex(hold)
+		probe.variables.setPropertyFromGroup('notes', index, 'sustainLength', 0)
+		assert(hold.sustainTime == 0 and not hold.sustain)
+		local api = probe.variables
+		hold.psychProperties.fixture = {{alpha = 1, nested = {0, 2}}}
+		assert(api.getPropertyFromGroup('notes', index, 'extraParams.fixture[0].alpha') == 1)
+		api.setPropertyFromGroup('notes', index, 'extraParams.fixture[0].nested[1]', 7)
+		assert(hold.psychProperties.fixture[1].nested[2] == 7)
+		local nextNote = opponent:addNote(Note(4, 2, 0, 'After hold', opponent.skin))
+		local length = api.getProperty('notes.length')
+		api.removeFromGroup('notes', index)
+		assert(api.getProperty('notes.length') == length - 1)
+		assert(probe._psych.psychNoteIndex(hold) == -1)
+		assert(probe._psych.psychNoteIndex(nextNote) == index)
+		assert(api.getPropertyFromGroup('notes', index, 'noteType') == 'After hold')
+		api.setPropertyFromGroup('notes', index, 'noteType', 'Hurt Note')
+		assert(nextNote.type == 'Hurt Note' and nextNote.hitCausesMiss and nextNote.missHealth == 0.1)
+		assert(not nextNote.ignoreNote)
+		api.removeFromGroup('notes', index)
+		assert(api.getProperty('notes.length') == length - 2)
+		state:pauseSong()
+	end, debug.traceback)
+	Mods.root, Mods.currentMod = root, current
+	assert(ok, err)
+end)

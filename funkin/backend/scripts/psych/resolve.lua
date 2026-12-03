@@ -30,11 +30,11 @@ local function setPlaystate(state, key, value)
 end
 
 local function camera(state, name)
-	if name == "camGame" or name == "camera" then return state.camGame or game.camera end
-	if name == "camHUD" then return state.camHUD or game.camera end
-	if name == "camOther" then return state.camOther or game.camera end
-	if name == "camNotes" then return state.camNotes or game.camera end
-	return nil
+	if name == "camera" then name = "camGame" end
+	if name ~= "camGame" and name ~= "camHUD" and name ~= "camOther" and name ~= "camNotes" then return end
+	local object = state[name]
+	if type(object) == "table" and type(object.is) == "function" and object:is(Camera) then return object end
+	return game.camera
 end
 
 local function icon(state, name)
@@ -49,16 +49,16 @@ end
 
 function Resolve.root(compat, name)
 	if type(name) ~= "string" then return nil end
+	local state = compat.state
+	local nativeCamera = camera(state, name)
+	if nativeCamera then return nativeCamera end
 	local owner = compat:_owner(name)
 	if owner ~= compat then owner = owner:_owner(name) end
 	local object = compat.objects[name] or (owner and owner.objects and owner.objects[name])
 	if object ~= nil then return object end
-	local state = compat.state
 	if state.psychVariables and state.psychVariables[name] ~= nil then return state.psychVariables[name] end
 	if name == "this" or name == "instance" or name == "game" then return state end
-	local value = camera(state, name)
-	if value then return value end
-	value = icon(state, name)
+	local value = icon(state, name)
 	if value then return value end
 	if name == "timeBar" or name == "timeTxt" or name == "timeBarBG" then return Hud.timeBar(state, name) end
 	if name == "botplayTxt" then return Hud.botplayText(state) end
@@ -76,6 +76,8 @@ end
 
 function Resolve.get(compat, path, allowMaps)
 	if type(path) ~= "string" then return nil end
+	local owned = compat:_owner(path).objects[path]
+	if owned ~= nil then return owned end
 	local parts = Reflection.split(path)
 	if parts == nil or #parts == 0 then return nil end
 	local first = parts[1]
@@ -84,7 +86,7 @@ function Resolve.get(compat, path, allowMaps)
 	if #parts == 1 then return object end
 	if object == nil then return nil end
 	local variables = compat.state.psychVariables
-	if (first == "this" or first == "instance" or first == "game") and variables[parts[2]] ~= nil then
+	if (first == "this" or first == "instance" or first == "game") and variables and variables[parts[2]] ~= nil then
 		object = variables[parts[2]]
 		return Reflection.readPath(object, {unpack(parts, 3, #parts)})
 	end

@@ -48,6 +48,7 @@ function MenuAssets.character(name)
  local fallback = not image
  local recovered = not ok or not image
  data.sprite = image or defaults.sprite
+ if psychImage and data.flipX == nil then data.flipX = false end
  for _, key in ipairs({'idle_anim', 'confirm_anim', 'scale', 'flipX'}) do
   if type(data[key]) ~= type(defaults[key]) then data[key] = defaults[key]; recovered = true end
  end

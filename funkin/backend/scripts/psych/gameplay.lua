@@ -1,4 +1,12 @@
 local Gameplay = {}
+local Reflection = require "funkin.backend.scripts.psych.reflection"
+local Resolve = require "funkin.backend.scripts.psych.resolve"
+local function cameraPath(class, field)
+	if class == "flixel.FlxG" or class == "FlxG" then
+		local path = type(field) == "string" and field:match("^camera%.(.+)$")
+		return path and Reflection.split(path)
+	end
+end
 local preferences = {
 	downScroll = "downScroll", middleScroll = "middleScroll", ghostTapping = "ghostTap",
 	noteSplashes = "noteSplash", flashing = "flashingLights", lowQuality = "lowQuality"
@@ -24,6 +32,11 @@ local characterFields = {x = true, y = true, alpha = true, visible = true, angle
 function Gameplay.install(compat, api)
 	local state = compat.state
 	local function known(class, field)
+		local parts = cameraPath(class, field)
+		if parts then return Reflection.readPath(Resolve.camera(state, "camGame"), parts) end
+		if class == "flixel.FlxG" or class == "FlxG" then
+			if field == "scaleMode.scale.x" or field == "scaleMode.scale.y" then return 1 end
+		end
 		if isGameOverClass(class) then
 			local options = state.psychGameOver
 			local value = options and options[field]
@@ -50,6 +63,7 @@ function Gameplay.install(compat, api)
 			return axis == "x" and x or y
 		end
 		if class == "backend.Conductor" or class == "Conductor" then
+			if field == "safeZoneOffset" then return Note.safeZoneOffset * 1000 end
 			if field == "songPosition" then return api.getSongPosition() end
 			if field == "bpm" then return api.getSongBpm() end
 			if state.conductor then
@@ -81,6 +95,8 @@ function Gameplay.install(compat, api)
 
 	api.setPropertyFromClass = function(class, field, value)
 		compat:_active()
+		local parts = cameraPath(class, field)
+		if parts then return Reflection.writePath(Resolve.camera(state, "camGame"), parts, value) end
 		if isPlayStateClass(class) and field == "SONG.arrowSkin" and type(value) == "string" then
 			state.psychArrowSkin = value
 			return true

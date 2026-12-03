@@ -690,6 +690,14 @@ check("Psych events.json envelope, stage defaultZoom, and character sing_duratio
 	assert(parsed.notes.player[1].k == "alt", "Alt Animation noteType must normalize to 'alt'")
 	assert(parsed.notes.player[2].k == "No Animation", "No Animation noteType must remain inspectable")
 
+	local section = rawChart.song.notes[1]
+	section.gfSection, section.altAnim = true, true
+	section.sectionNotes[3] = {900, 4, 0, "Custom Type"}
+	local psychNotes = vanillaChart.parse(rawChart, externalEvents, nil, "hard", {psychLayout = true}).notes
+	assert(psychNotes.player[1].k == "Alt Animation" and psychNotes.player[1].gf)
+	assert(psychNotes.enemy[1].k == "Custom Type" and not psychNotes.enemy[1].gf)
+	assert(psychNotes.enemy[1].animSuffix == "-alt")
+
 	-- 2. Stage defaultZoom
 	local st = stageParser.getParser({defaultZoom = 0.67, boyfriend = {770, 100}, opponent = {100, 99}}).parse({
 		defaultZoom = 0.67, boyfriend = {770, 100}, opponent = {100, 99}

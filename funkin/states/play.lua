@@ -1,5 +1,6 @@
 ---@class PlayState:State
 local PlayState = State:extend("PlayState")
+local Psych = require "funkin.backend.modding.psych"
 local TimeIndex = require "funkin.backend.timeindex"
 local SceneJob = require "funkin.backend.scenejob"
 local Scene = require "funkin.backend.scene"
@@ -149,9 +150,17 @@ function PlayState:preload()
 	end
 
 	local p1, p2 = PlayState.SONG.player1, PlayState.SONG.player2
-	local playerVocals, enemyVocals =
-		getVocals(p1 or "Player", "Player"),
+	if Psych.root() then
+		if PlayState.SONG.needsVoices ~= false then
+			local player = p1 and Parser.getCharacter(p1)
+			local opponent = p2 and Parser.getCharacter(p2)
+			Psych.vocals(song, player and player.psychVocalsFile, opponent and opponent.psychVocalsFile,
+				function(name, suffix) return async.getVoices(name, suffix, nil, true) end)
+		end
+	else
+		getVocals(p1 or "Player", "Player")
 		getVocals(p2 or "Opponent", "Opponent", true)
+	end
 	if not async.getInst(song, diff, nil, true) then
 		async.getInst(song)
 	end
@@ -313,7 +322,7 @@ function PlayState:enterScene()
 
 	self.scripts = ScriptsHandler()
 	self.scripts:loadDirectory("data/scripts", "data/scripts/" .. songName, "songs/" .. songName)
-	require("funkin.backend.modding.psych").loadScripts(self, self.scripts, songName, PlayState.SONG)
+	Psych.loadScripts(self, self.scripts, songName, PlayState.SONG)
 	conductor.onTimeChange:add(function()
 		self.scripts:set("bpm", conductor.bpm)
 		self.scripts:set("crotchet", conductor.crotchet)
@@ -396,7 +405,7 @@ function PlayState:enterScene()
 		end
 	end
 
-	local psych = require("funkin.backend.modding.psych").root()
+	local psych = Psych.root()
 	if psych then
 		self.stage = self.stage or Stage(PlayState.SONG.stage)
 		self:add(self.stage)
@@ -461,7 +470,10 @@ function PlayState:enterScene()
 		end
 	end
 
-	if psych then
+	local psychNotes = psych and require "funkin.backend.scripts.psych.notes"
+	if psychNotes then
+		conductor.catchUpSteps = true
+		psychNotes.prepare(self, PlayState.SONG)
 		self.psychSections = PlayState.SONG.sections
 		self.scripts:call("create")
 		local changed
@@ -472,26 +484,38 @@ function PlayState:enterScene()
 	end
 
 	local volume = ClientPrefs.data.vocalVolume / 100
-	local function getVocals(char, fallback, n)
-		local shortChar = char:match("^[^%-]*")
-		local file = (paths.getVoices(songName, char .. "-" .. difficulty)
-				or paths.getVoices(songName, shortChar .. "-" .. difficulty)
-				or paths.getVoices(songName, difficulty)
-				or paths.getVoices(songName, char, true)
-				or paths.getVoices(songName, shortChar, true))
-			or (fallback and paths.getVoices(songName, fallback, true) or nil)
-			or (n and paths.getVoices(songName, nil))
+	local function loadVocals(file)
 		if file then
 			local vocal = game.sound.load(file)
 			vocal.volume, vocal.looped = volume, false
 			return vocal
 		end
 	end
+	local function getVocals(char, fallback, combined)
+		local shortChar = char:match("^[^%-]*")
+		return paths.getVoices(songName, char .. "-" .. difficulty)
+			or paths.getVoices(songName, shortChar .. "-" .. difficulty)
+			or paths.getVoices(songName, difficulty)
+			or paths.getVoices(songName, char, true)
+			or paths.getVoices(songName, shortChar, true)
+			or paths.getVoices(songName, fallback, true)
+			or (combined and paths.getVoices(songName))
+	end
 
-	local p1, p2 = self.boyfriend and self.boyfriend.voiceSuffix or self.SONG.player1,
-		self.dad and self.dad.voiceSuffix or PlayState.SONG.player2
-	local playerVocals = getVocals(p1 or "Player", "Player", true)
-	local enemyVocals = getVocals(p2 or "Opponent", "Opponent") or playerVocals
+	local playerVocals, enemyVocals
+	if psych then
+		if PlayState.SONG.needsVoices ~= false then
+			local player, opponent = Psych.vocals(songName,
+				self.boyfriend and self.boyfriend.psychVocalsFile, self.dad and self.dad.psychVocalsFile)
+			playerVocals = loadVocals(player)
+			enemyVocals = loadVocals(opponent)
+		end
+	else
+		local p1 = self.boyfriend and self.boyfriend.voiceSuffix or PlayState.SONG.player1
+		local p2 = self.dad and self.dad.voiceSuffix or PlayState.SONG.player2
+		playerVocals = loadVocals(getVocals(p1 or "Player", "Player", true))
+		enemyVocals = loadVocals(getVocals(p2 or "Opponent", "Opponent")) or playerVocals
+	end
 
 	-- {field name, char, vocals, botplay, splash}
 	self.notefields = {}
@@ -500,10 +524,11 @@ function PlayState:enterScene()
 		{"player", self.boyfriend, playerVocals, ClientPrefs.data.botplayMode, true},
 		{"enemy",  self.dad,       enemyVocals,  true},
 	}
+	local chartNotes = psychNotes and psychNotes.applyPending(self) or PlayState.SONG.notes
 	local psychSkin = psych and require("funkin.backend.scripts.psych.note-skin")
 	for _, nf in ipairs(config) do
 		SceneJob.checkpoint("Notes: " .. nf[1],0.7)
-		local field, notes = nf[1] .. "Notefield", PlayState.SONG.notes[nf[1]]
+		local field, notes = nf[1] .. "Notefield", chartNotes[nf[1]]
 		self[field] = Notefield(0, y, keys, skin, nf[2], nf[3], speed)
 		local notefield = self[field]
 		if psychSkin and (self.psychArrowSkin or self.psychDisableNoteRGB or psychSkin.postfix() ~= "") then
@@ -994,7 +1019,7 @@ function PlayState:playSong(daTime)
 		end
 	end
 	lastVocals = nil
-	PlayState.conductor:update(time * 1000)
+	PlayState.conductor:update(time * 1000, daTime ~= nil)
 
 	self.paused = false
 	if Recorder then
@@ -1705,8 +1730,9 @@ function PlayState:goodNoteHit(note, time)
 	if completed and note.hitCausesMiss and notefield == self.playerNotefield then
 		note.wasGoodHit = true
 		self:miss(note)
-		notefield:removeNote(note)
+		if not self.stage.psych then notefield:removeNote(note) end
 		self.scripts:call("postGoodNoteHit", note, rating, true)
+		if self.stage.psych then notefield:removeNote(note) end
 		return
 	end
 	if completed then
@@ -1720,7 +1746,10 @@ function PlayState:goodNoteHit(note, time)
 		local char = event.character
 		if char and not event.cancelledAnim and not note.noAnimation and note.type ~= "No Animation" then
 			char.waitReleaseAfterSing = not notefield.bot
-			local type, lastsus = note.type ~= "alt" and nil or note.type, notefield.lastSustain
+			local suffix = note.animSuffix
+			local type = note.type == "alt" and "alt" or nil
+			if suffix and suffix ~= "" then type = suffix:gsub("^-", "") end
+			local lastsus = notefield.lastSustain
 			local sustime = lastsus and lastsus.sustainTime or 0
 			if (not lastsus or sustime <= 0 or note.sustainTime > sustime or
 					(time - lastsus.time) / sustime >= 0.5) then
@@ -1730,7 +1759,7 @@ function PlayState:goodNoteHit(note, time)
 		end
 
 		if not isSustain then
-			notefield:removeNote(note)
+			if not self.stage.psych then notefield:removeNote(note) end
 		elseif rating.mod < 0.5 then
 			note:ghost()
 		end
@@ -1740,7 +1769,7 @@ function PlayState:goodNoteHit(note, time)
 			if not event.strumGlowCancelled and not note.strumGlowCancelled then
 				receptor:play("confirm", true)
 				if not note.sustain then receptor.holdTime = notefield.bot and 0.15 or 0.25 end
-				if ClientPrefs.data.noteSplash and notefield.canSpawnSplash and rating.splash
+				if ClientPrefs.data.noteSplash and notefield.canSpawnSplash and rating.splash and not note.psychSplashDisabled
 					and (not self.processingNoteHits or receptor.lastSplashTick ~= self.lastTick) then
 					receptor.lastSplashTick = self.lastTick
 					receptor:spawnSplash()
@@ -1797,6 +1826,7 @@ function PlayState:goodNoteHit(note, time)
 	end
 
 	self.scripts:call("postGoodNoteHit", note, rating, completed)
+	if completed and self.stage.psych and not isSustain then notefield:removeNote(note) end
 end
 
 function PlayState:goodSustainHit(note, time, fullyHeldSustain)
@@ -2142,6 +2172,7 @@ function PlayState:endSong(skip)
 			PlayState.canFadeInReceptors = true
 			if not self.usedBotPlay then
 				Highscore.saveWeekScore(PlayState.storyWeekFile, PlayState.storyScore, self.songDifficulty)
+				if not PlayState.practiceMode then Psych.completeWeek(PlayState.storyWeekFile) end
 			end
 			PlayState.storyScore = 0
 

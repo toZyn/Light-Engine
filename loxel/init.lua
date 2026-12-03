@@ -234,6 +234,7 @@ end
 local function temp() return true end
 local metatemp = setmetatable(table, {__index = function() return temp end})
 game = {
+	resized = Signal(),
 	bound = {members = {}, scroll = {x = 0, y = 0}, super = metatemp},
 	members = {},
 	scroll = {x = 0, y = 0},
@@ -461,6 +462,7 @@ function game.resize(w, h)
 	Gamestate.resize(w, h)
 	for _, o in ipairs(game.bound.members) do triggerCallback(o.resize, o, w, h) end
 	for _, o in ipairs(game.members) do triggerCallback(o.resize, o, w, h) end
+	game.resized:dispatch(w, h)
 end
 
 function game.focus(f)
