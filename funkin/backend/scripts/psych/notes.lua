@@ -1,6 +1,7 @@
 local Notes = {}
 local Reflection = require "funkin.backend.scripts.psych.reflection"
 local PsychSkin = require "funkin.backend.scripts.psych.note-skin"
+local TimeIndex = require "funkin.backend.timeindex"
 local receptorFields = {x = true, y = true, angle = true, alpha = true, visible = true, direction = true}
 local noteFields = {
 	noteType = "type", noteData = "direction", ignoreNote = "ignoreNote", noAnimation = "noAnimation",
@@ -33,10 +34,21 @@ local defaults = {
 function Notes.note(note, playerField, state)
 	-- Writes the native Note cannot model are remembered here and replayed by
 	-- Notes.replay when the note object is replaced (skin change, respawn).
-	local extra = {}
+	local extra = note.psychProperties or {}
+	note.psychProperties = extra
+	local function basePosition(key)
+		local field = note.parent
+		local receptor = field and field.receptors[note.direction + 1]
+		if not receptor then return 0 end
+		if key == "x" then return field.x + receptor.x - field.__offsetX end
+		local distance = Note.toPos(note.time - field.time + field.offsetTime, field.speed * note.speed)
+		return field.y + receptor.y + (field.downscroll and -distance or distance)
+	end
 	local proxy
 	proxy = setmetatable({}, {
 		__index = function(_, key)
+			if key == "x" or key == "y" then return basePosition(key) + note[key] end
+			if key == "noteSplashDisabled" then return note.psychSplashDisabled == true end
 			if key == "texture" then return note.skin.psychTexture or (state and state.psychArrowSkin) or "" end
 			if key == "strumTime" then return note.time * 1000 end
 			if key == "sustainLength" then return (note.sustainTime or 0) * 1000 end
@@ -57,6 +69,18 @@ function Notes.note(note, playerField, state)
 			return extra[key]
 		end,
 		__newindex = function(_, key, value)
+			if key == "x" or key == "y" then
+				if type(value) == "number" then note[key] = value - basePosition(key) end
+				return
+			end
+			if key == "noteData" and type(value) == "number" and value >= 0 and value % 1 == 0 then
+				if note.direction ~= value % 4 then
+					note.direction = value % 4
+					note:setSkin(note.skin)
+				end
+				return
+			end
+			if key == "noteSplashDisabled" then note.psychSplashDisabled = value == true; return end
 			if key == "texture" and state then
 				local base = note.parent and note.parent.skin or note.skin
 				local skin = PsychSkin.resolve(state, base, value)
@@ -123,6 +147,69 @@ local function receptor(field, index)
 	})
 end
 
+-- Build the sorted pending-note view lazily so native songs and mods that
+-- never access unspawnNotes don't allocate extra note records.
+function Notes.prepare(state, chart)
+	state.psychChartNotes = chart.notes
+end
+
+local function pendingNotes(state)
+	local chart = state.psychChartNotes
+	if not chart then return {} end
+	if state.psychPendingNotes then return state.psychPendingNotes end
+	local entries = {}
+	for _, side in ipairs({"enemy", "player"}) do
+		for _, note in ipairs(chart[side] or {}) do
+			entries[#entries + 1] = {t = note.t, note = note, mustPress = side == "player"}
+		end
+	end
+	TimeIndex.sort(entries)
+	state.psychPendingNotes = entries
+	return entries
+end
+
+function Notes.applyPending(state)
+	if not state.psychPendingNotes then return state.psychChartNotes end
+	local chart = {player = {}, enemy = {}}
+	for _, entry in ipairs(state.psychPendingNotes) do
+		local target = entry.mustPress and chart.player or chart.enemy
+		local note = entry.note
+		if entry.direction ~= nil or (entry.properties and next(entry.properties)) then
+			local copy = {}
+			for key, value in pairs(note) do copy[key] = value end
+			copy.d = entry.direction or note.d
+			copy.psychProperties = entry.properties
+			note = copy
+		end
+		target[#target + 1] = note
+	end
+	return chart
+end
+
+local function pendingMember(entry)
+	if not entry then return end
+	return setmetatable({}, {
+		__index = function(_, key)
+			if key == "mustPress" then return entry.mustPress end
+			if key == "noteType" then return entry.note.k or "" end
+			if key == "noteData" then return entry.direction or entry.note.d end
+			if key == "strumTime" then return entry.note.t end
+			if key == "sustainLength" then return entry.note.l or 0 end
+			if key == "isSustainNote" then return false end
+			return entry.properties and entry.properties[key]
+		end,
+		__newindex = function(_, key, value)
+			if key == "mustPress" then entry.mustPress = value == true
+			elseif key == "noteData" then
+				if type(value) == "number" and value >= 0 and value % 1 == 0 then entry.direction = value % 4 end
+			elseif key ~= "noteType" and key ~= "strumTime" and key ~= "sustainLength" and key ~= "isSustainNote" then
+				entry.properties = entry.properties or {}
+				entry.properties[key] = value
+			end
+		end
+	})
+end
+
 function Notes.install(compat, api)
 	local state = compat.state
 	local function count(field, kind)
@@ -139,6 +226,7 @@ function Notes.install(compat, api)
 
 	local function member(group, index)
 		if type(index) ~= "number" or index < 0 or index % 1 ~= 0 then return end
+		if group == "unspawnNotes" then return pendingMember(pendingNotes(state)[index + 1]) end
 		local first, second = fields(group)
 		local size = count(first, kind(group))
 		local field, position = first, index + 1
@@ -148,7 +236,7 @@ function Notes.install(compat, api)
 		if note then return Notes.note(note, state.playerNotefield, state) end
 	end
 
-	local groups = {notes = true, strumLineNotes = true, playerStrums = true, opponentStrums = true}
+	local groups = {unspawnNotes = true, notes = true, strumLineNotes = true, playerStrums = true, opponentStrums = true}
 	local get, set = api.getPropertyFromGroup, api.setPropertyFromGroup
 	api.getPropertyFromGroup = function(group, index, property)
 		if not groups[group] then return get(group, index, property) end
@@ -172,10 +260,20 @@ function Notes.install(compat, api)
 		end
 		return true
 	end
+	local removeFromGroup = api.removeFromGroup
+	api.removeFromGroup = function(group, index, ...)
+		if group ~= "notes" then return removeFromGroup(group, index, ...) end
+		if type(index) ~= "number" or index < 0 or index % 1 ~= 0 then return end
+		local enemy = count(state.enemyNotefield, "activeNotes")
+		local field = index < enemy and state.enemyNotefield or state.playerNotefield
+		local note = field and field.activeNotes[(index < enemy and index or index - enemy) + 1]
+		if note then field:removeNote(note) end
+	end
 	local getProperty = api.getProperty
 	api.getProperty = function(path)
-		local group = path:match("^([%w_]+)%.length$")
+		local group = type(path) == "string" and path:match("^([%w_]+)%.length$")
 		if not groups[group] then return getProperty(path) end
+		if group == "unspawnNotes" then return #pendingNotes(state) end
 		local first, second = fields(group)
 		return count(first, kind(group)) + count(second, kind(group))
 	end

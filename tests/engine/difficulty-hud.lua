@@ -312,7 +312,8 @@ function onCreate()
  makeGraphic('shaderTarget', 8, 8, 'FFFFFF')
  initLuaShader('tint')
  assert(setSpriteShader('shaderTarget', 'tint'))
- setShaderFloat('shaderTarget', 'amount', 0.5)
+ assert(setShaderFloat('shaderTarget', 'amount', 0.5))
+ assert(setShaderFloat('not-yet-created', 'amount', 0.5) == false)
 end
 function onEvent(name, a, b)
  tween = 'script-local'
@@ -516,6 +517,17 @@ function onEvent(name:String, a:String, b:String) {
    assert(state.camOther.shader:hasUniform("amount"))
    vars.runHaxeCode("game.camOther.setFilters([]);")
    state.psychVariables.camOther = nil
+   local listeners = #game.resized.listeners
+   vars.runHaxeCode([[
+    function onResize(w, h) { setVar("resizeWidth", w); }
+    FlxG.signals.gameResized.add(onResize);
+    FlxG.signals.gameResized.add(onResize);
+   ]])
+   assert(#game.resized.listeners == listeners + 1)
+   game.resized:dispatch(900, 500)
+   assert(state.psychVariables.resizeWidth == 900)
+   vars.runHaxeCode("FlxG.signals.gameResized.remove(onResize);")
+   assert(#game.resized.listeners == listeners)
    local engineClear = table.clear
    vars.table.clear = function() error('script-local clear') end
    assert(table.clear == engineClear)

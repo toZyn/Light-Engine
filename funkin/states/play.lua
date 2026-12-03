@@ -470,7 +470,9 @@ function PlayState:enterScene()
 		end
 	end
 
-	if psych then
+	local psychNotes = psych and require "funkin.backend.scripts.psych.notes"
+	if psychNotes then
+		psychNotes.prepare(self, PlayState.SONG)
 		self.psychSections = PlayState.SONG.sections
 		self.scripts:call("create")
 		local changed
@@ -521,10 +523,11 @@ function PlayState:enterScene()
 		{"player", self.boyfriend, playerVocals, ClientPrefs.data.botplayMode, true},
 		{"enemy",  self.dad,       enemyVocals,  true},
 	}
+	local chartNotes = psychNotes and psychNotes.applyPending(self) or PlayState.SONG.notes
 	local psychSkin = psych and require("funkin.backend.scripts.psych.note-skin")
 	for _, nf in ipairs(config) do
 		SceneJob.checkpoint("Notes: " .. nf[1],0.7)
-		local field, notes = nf[1] .. "Notefield", PlayState.SONG.notes[nf[1]]
+		local field, notes = nf[1] .. "Notefield", chartNotes[nf[1]]
 		self[field] = Notefield(0, y, keys, skin, nf[2], nf[3], speed)
 		local notefield = self[field]
 		if psychSkin and (self.psychArrowSkin or self.psychDisableNoteRGB or psychSkin.postfix() ~= "") then
@@ -1761,7 +1764,7 @@ function PlayState:goodNoteHit(note, time)
 			if not event.strumGlowCancelled and not note.strumGlowCancelled then
 				receptor:play("confirm", true)
 				if not note.sustain then receptor.holdTime = notefield.bot and 0.15 or 0.25 end
-				if ClientPrefs.data.noteSplash and notefield.canSpawnSplash and rating.splash
+				if ClientPrefs.data.noteSplash and notefield.canSpawnSplash and rating.splash and not note.psychSplashDisabled
 					and (not self.processingNoteHits or receptor.lastSplashTick ~= self.lastTick) then
 					receptor.lastSplashTick = self.lastTick
 					receptor:spawnSplash()

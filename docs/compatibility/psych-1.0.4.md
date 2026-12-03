@@ -67,8 +67,15 @@ These checks execute isolated Psych Haxe source and a C++ zeroed-allocation prob
   Encore is a Freeplay track. The mod explicitly hides its week from Story Mode.
   The five original fragment shaders compiled and rendered in a LÖVE probe.
   Running the original VCR script at steps 547 and 799 applied and cleared both
-  camera filters. Playback also exposed gaps in unspawned notes and private
-  camera properties.
+  camera filters. The original VCR, lights, uh and Bloom callbacks were also
+  checked directly at the steps that install their effects, with a resize and
+  script cleanup. The song’s final timer callback was checked separately against
+  the native health bar and icons.
+
+  Startup scripts can inspect pending notes and change their side, direction
+  and spawn properties. Individual sustain segments and changes to the pending
+  queue during playback still need parity testing. Some assets referenced by
+  this third-party release are absent from the downloaded archive.
 
 The engine suite checks shader attachment and removal, script globals that
 collide with engine fields, script-local standard libraries, and week unlock

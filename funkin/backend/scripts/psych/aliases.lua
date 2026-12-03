@@ -1,4 +1,6 @@
 local Aliases = {}
+local AnimationController = loxreq "animation"
+local Animation = loxreq "animation.instance"
 local Hud = require "funkin.backend.scripts.psych.hud"
 
 local function readOnly(get)
@@ -14,6 +16,7 @@ local function cameraOffsets(character)
 end
 
 Aliases.playstate = {
+	songSpeed = readOnly(function(state) return state.playerNotefield and state.playerNotefield.speed or 1 end),
 	boyfriendCameraOffset = cameraOffsets("bf"),
 	opponentCameraOffset = cameraOffsets("dad"),
 	girlfriendCameraOffset = cameraOffsets("gf"),
@@ -82,6 +85,10 @@ Aliases.sprite = {
 }
 
 Aliases.animation = {
+	frameName = readOnly(function(controller)
+		local frame = controller:getCurrentFrame()
+		return frame and frame.name
+	end),
 	curAnimName = readOnly(function(controller)
 		return controller.curAnim and controller.curAnim.name or nil
 	end),
@@ -96,7 +103,12 @@ Aliases.animation = {
 	end),
 }
 
+Aliases.animationFrame = {
+	curFrame = readOnly(function(animation) return math.floor(animation.frame) - 1 end),
+}
+
 Aliases.character = {
+	imageFile = readOnly(function(character) return character.data and character.data.sprite end),
 	curCharacter = {get = function(character) return character.char end,
 		set = function(character, value) character.char = value end},
 	healthIcon = {field = "icon"},
@@ -155,17 +167,27 @@ Aliases.healthBar = setmetatable({
 		set = function(object, value) object.bar.flipX = value end},
 }, {__index = Aliases.sprite})
 
+Aliases.camera = {
+	_fxShakeIntensity = {field = "__shakeIntensity"},
+	_fxShakeDuration = {field = "__shakeDuration"},
+	initialZoom = readOnly(function() return 1 end),
+	scaleX = readOnly(function() return 1 end),
+	scaleY = readOnly(function() return 1 end),
+}
+
 local function group(object)
 	if object == nil then return nil end
 	if type(object) ~= "table" then return nil end
 	if object.__psychAlias then return object.__psychAlias end
 	if type(object.is) ~= "function" then return nil end
+	if Camera and object:is(Camera) then return Aliases.camera end
 	if HealthBar and object:is(HealthBar) then
 		return Aliases.healthBar
 	end
 	if Character and object:is(Character) then return Aliases.character end
 	if Text and object:is(Text) then return Aliases.text end
 	if AnimationController and object:is(AnimationController) then return Aliases.animation end
+	if Animation and object:is(Animation) then return Aliases.animationFrame end
 	if Object and object:is(Object) then return Aliases.sprite end
 	return nil
 end

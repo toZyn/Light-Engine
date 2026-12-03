@@ -26,7 +26,7 @@ local function hexColor(color)
 	return color
 end
 
-local function installRuntimeShaders(interpreter, compat, gameProxy)
+local function installRuntimeShaders(interpreter, compat, api, gameProxy)
 	local runtimeShaders = compat.psychShaderBindings
 	local proxies, filters = {}, {}
 	local function wrap(shader)
@@ -59,9 +59,23 @@ local function installRuntimeShaders(interpreter, compat, gameProxy)
 	function gameProxy:createRuntimeShader(name)
 		return wrap(runtimeShaders.create(name))
 	end
+	function gameProxy:initLuaShader(name) return api.initLuaShader(name) end
+	gameProxy.runtimeShaders = {
+		remove = function(_, name) return runtimeShaders.invalidate(name) end
+	}
 	function gameProxy:getLuaObject(tag)
 		local object = compat:_owner(tag).objects[tag]
-		if object then return {shader = wrap(runtimeShaders.share(tag, object))} end
+		if not object then return end
+		return setmetatable({}, {
+			__index = function(_, key)
+				if key == "shader" then return wrap(runtimeShaders.share(tag, object)) end
+			end,
+			__newindex = function(_, key, value)
+				assert(key == "shader", "Unsupported HScript Lua object field")
+				if value == nil then runtimeShaders.remove(tag)
+				else runtimeShaders.attach(tag, object, assert(proxies[value], "Expected a Psych runtime shader")) end
+			end,
+		})
 	end
 	local class = {}
 	interpreter:bind("ShaderFilter", class)
@@ -111,6 +125,21 @@ local function camera(compat, api, name, field, native)
 			return api.cameraFade(name, hexColor(color), duration, force, fadeIn)
 		end
 	}
+	proxy.flashSprite = setmetatable({}, {
+		__index = function(_, key)
+			local object = actual()
+			if key == "filters" and object and object.shader then return true end
+		end,
+		__newindex = function(_, key, value)
+			local object = actual()
+			if key == "filters" and proxy.setFilters then
+				proxy:setFilters(value)
+			elseif value == nil and object and (key == "__cacheBitmap" or key == "__cacheBitmapData"
+				or key == "__cacheBitmapData2" or key == "__cacheBitmapData3" or key == "__cacheBitmapColorTransform") then
+				object:clearPsychFilterBuffers()
+			end
+		end,
+	})
 	return setmetatable(proxy, {
 		__index = function(_, key)
 			local object = actual()
@@ -423,12 +452,54 @@ function HScript.install(compat, api)
 			camHUD = camera(compat, api, "hud", "camHUD"),
 			camOther = camera(compat, api, "other", "camOther")
 		}
+		local function hudGroup(first, second)
+			return {forEach = function(_, callback)
+				local healthBar = compat.state.healthBar
+				if not healthBar then return end
+				for _, key in ipairs({first, second}) do
+					local member = healthBar[key]
+					if member then
+						callback(setmetatable({}, {
+							__index = function(_, field)
+								if field == "alpha" then return member.alpha end
+							end,
+							__newindex = function(_, field, value)
+								assert(field == "alpha" and type(value) == "number", "Unsupported HScript HUD field")
+								member.alpha = value
+							end,
+						}))
+					end
+				end
+			end}
+		end
+		gameProxy.healthBarGroup = hudGroup("bg", "bar")
+		gameProxy.iconGroup = hudGroup("iconP1", "iconP2")
 		local flxG = {state = gameProxy, camera = camGame, width = game.width, height = game.height}
+		local resizeListeners = {}
+		flxG.signals = {gameResized = {
+			add = function(_, listener)
+				if type(listener) == "function" and not resizeListeners[listener] then
+					resizeListeners[listener] = function(w, h) listener(w, h) end
+					game.resized:add(resizeListeners[listener])
+				end
+			end,
+			remove = function(_, listener)
+				local registered = resizeListeners[listener]
+				if registered then
+					game.resized:remove(registered)
+					resizeListeners[listener] = nil
+				end
+			end,
+		}}
+		compat.disposePsychSignals = function()
+			for _, listener in pairs(resizeListeners) do game.resized:remove(listener) end
+			resizeListeners = {}
+		end
 		session:expose("flixel.FlxG", flxG)
 		session:bind("FlxG", flxG)
 		session:bind("game", gameProxy)
 		session:bind("trace", api.debugPrint)
-		local setFilters, setShader = installRuntimeShaders(session, compat, gameProxy)
+		local setFilters, setShader = installRuntimeShaders(session, compat, api, gameProxy)
 		local cameras = {[camGame] = "camGame", [gameProxy.camHUD] = "camHUD", [gameProxy.camOther] = "camOther"}
 		for proxy, name in pairs(cameras) do
 			rawset(proxy, "setFilters", function(_, filters)

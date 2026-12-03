@@ -195,11 +195,24 @@ check('Psych mod plays from its original folders with split voices and custom sc
 	assert(love.filesystem.write(data .. '/Compat-Playback-VERY-HARD.json', [=[
 {"song":"compat-playback","format":"psych_v1","stage":"stage","player1":"bf","player2":"dad",
 "gfVersion":"gf","bpm":100,"speed":1,"needsVoices":true,
-"notes":[{"mustHitSection":true,"sectionNotes":[[250,0,0],[500,4,0]]}],
+"notes":[{"mustHitSection":true,"sectionNotes":[[250,0,0],[500,2,0,"Pending"]]}],
 "events":[[300,[["Playback Probe","original","layout"]]]]}
 ]=]))
 	assert(love.filesystem.write(data .. '/probe.lua', [[
+function onCreate()
+	assert(getProperty('unspawnNotes.length') == 2)
+	assert(getPropertyFromGroup('unspawnNotes', 1, 'noteType') == "Pending")
+	setPropertyFromGroup('unspawnNotes', 1, 'mustPress', false)
+	setPropertyFromGroup('unspawnNotes', 1, 'noteData', 1)
+	setPropertyFromGroup('unspawnNotes', 1, 'ignoreNote', true)
+end
 function onCreatePost()
+	assert(getPropertyFromClass('Conductor', 'safeZoneOffset') > 0)
+	assert(type(getPropertyFromClass('flixel.FlxG', 'camera.scroll.x')) == "number")
+	assert(getProperty('camHUD._fxShakeIntensity') == 0)
+	makeLuaText("borderProbe", "probe", 100, 0, 0)
+	assert(setTextBorder("borderProbe", "4", "ffbb00"))
+	assert(getProperty("borderProbe.borderSize") == 4)
 	setVar("fixtureCreated", true)
 end
 function goodNoteHit()
@@ -226,6 +239,13 @@ end
 		game.update(0)
 		assert(state.psychVariables.fixtureCreated)
 		local player = state.playerNotefield
+		assert(#player.chartNotes == 1)
+		local opponent = state.enemyNotefield
+		assert(#opponent.chartNotes == 1 and opponent.chartNotes[1].d == 1)
+		opponent.time = 0.5
+		opponent:update(0)
+		assert(opponent.activeNotes[1].ignoreNote)
+		assert(PlayState.SONG.notes.player[2].d == 2)
 		assert(player.vocals and state.enemyNotefield.vocals and player.vocals ~= state.enemyNotefield.vocals)
 		player.time = 0.25
 		player:update(0)

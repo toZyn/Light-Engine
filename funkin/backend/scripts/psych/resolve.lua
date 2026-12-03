@@ -49,16 +49,16 @@ end
 
 function Resolve.root(compat, name)
 	if type(name) ~= "string" then return nil end
+	local state = compat.state
+	local nativeCamera = camera(state, name)
+	if nativeCamera then return nativeCamera end
 	local owner = compat:_owner(name)
 	if owner ~= compat then owner = owner:_owner(name) end
 	local object = compat.objects[name] or (owner and owner.objects and owner.objects[name])
 	if object ~= nil then return object end
-	local state = compat.state
 	if state.psychVariables and state.psychVariables[name] ~= nil then return state.psychVariables[name] end
 	if name == "this" or name == "instance" or name == "game" then return state end
-	local value = camera(state, name)
-	if value then return value end
-	value = icon(state, name)
+	local value = icon(state, name)
 	if value then return value end
 	if name == "timeBar" or name == "timeTxt" or name == "timeBarBG" then return Hud.timeBar(state, name) end
 	if name == "botplayTxt" then return Hud.botplayText(state) end

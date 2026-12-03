@@ -479,14 +479,25 @@ function Compat.new(state, script, psych)
 	end
 	api.removeLuaSprite = function(tag, destroy) return self:_remove(tag, destroy ~= false) end
 	api.getObjectOrder = function(tag)
-		local sprite = self:_object(tag)
+		local sprite = psych and resolver().get(self, tag) or nil
+		if not psych then sprite = self:_object(tag) end
+		if psych and not sprite then
+			local character = ({boyfriendGroup = "boyfriend", dadGroup = "dad", gfGroup = "gf"})[tag]
+			if character and self.state[character] then sprite = self.state.stage end
+		end
 		for i, member in ipairs(self.state.members) do if member == sprite then return i - 1 end end
 		return -1
 	end
 	api.setObjectOrder = function(tag, index)
 		local owner = self:_owner(tag)
 		local sprite = owner:_owned(tag)
-		positive(index, "object order", true)
+		if psych then
+			if type(index) ~= "number" or index ~= index or math.abs(index) == math.huge then
+				fail("object order must be finite")
+			end
+		else
+			positive(index, "object order", true)
+		end
 		-- Psych clamps the requested order instead of throwing: mods routinely pass
 		-- an index computed from members that are not in the group yet.
 		local limit = #self.state.members
@@ -730,6 +741,7 @@ end
 
 function Compat:dispose()
 	if self.disposed then return end
+	if self.disposePsychSignals then self.disposePsychSignals() end
 	if self.disposePsychCutscene then self.disposePsychCutscene() end
 	if self.disposePsychShaders then self.disposePsychShaders() end
 	if self.disposePsychCameras then self.disposePsychCameras() end

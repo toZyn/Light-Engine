@@ -354,6 +354,10 @@ function Notefield:update(dt)
 				local note = Note(chartNote.t / 1000, chartNote.d % 4, sustainTime, chartNote.k, self.skin)
 				note.parent = self
 				note.gf = chartNote.gf
+				if chartNote.psychProperties then
+					local proxy = require("funkin.backend.scripts.psych.notes").note(note, self.state and self.state.playerNotefield, self.state)
+					for key, value in pairs(chartNote.psychProperties) do proxy[key] = value end
+				end
 
 				table.insert(self.activeNotes, note)
 				self.chartIndex = self.chartIndex + 1
