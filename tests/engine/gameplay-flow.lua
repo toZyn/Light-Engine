@@ -321,6 +321,8 @@ end
 		assert(math.abs(api.getPropertyFromGroup('notes', index, 'y') - 220) < 1e-6)
 		api.setPropertyFromGroup('notes', index, 'scaleX', 1.4)
 		assert(hold.scale.x == 1.4)
+		api.setPropertyFromGroup('notes', index, 'column', 3)
+		assert(hold.direction == 3 and hold.data == 3 and hold.scale.x == 1.4)
 		hold.psychProperties.fixture = {{alpha = 1, nested = {0, 2}}}
 		assert(api.getPropertyFromGroup('notes', index, 'extraParams.fixture[0].alpha') == 1)
 		api.setPropertyFromGroup('notes', index, 'extraParams.fixture[0].nested[1]', 7)

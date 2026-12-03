@@ -127,9 +127,12 @@ check('a skin reload never clears the note direction', function()
 	local note = setmetatable({direction = 2, skin = {}, sustainSegments = 1}, Note)
 	note.play = function() end
 	note.setDirection = function(self, value) self.direction = value end
-	note.loadSkinData = function() end
+	local loadedDirection
+	note.loadSkinData = function(_, _, _, direction) loadedDirection = direction end
 	Note.setSkin(note, {skin = 'test'})
 	assert(note.direction == 2, 'setSkin must preserve direction, got ' .. tostring(note.direction))
+	Note.setSkin(note, note.skin, 3)
+	assert(note.direction == 3 and loadedDirection == 3)
 
 	-- Even a reload that raises must not strand the note without a direction.
 	local broken = setmetatable({direction = 1, skin = {}}, Note)

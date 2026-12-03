@@ -21,7 +21,7 @@ local editable = {
 	ignoreNote = true, noAnimation = true, alpha = true, visible = true, gfNote = true,
 	hitHealth = true, missHealth = true, hitCausesMiss = true, noMissAnimation = true,
 	speed = true, offsetX = true, offsetY = true, scaleX = true, scaleY = true,
-	animSuffix = true, angle = true, column = true, -- column writes through to noteData, like Psych
+	animSuffix = true, angle = true,
 }
 -- Psych leaves these at 0/false on a fresh note; returning nil here is what broke
 -- mods that immediately use the value in arithmetic.
@@ -106,11 +106,15 @@ function Notes.note(note, playerField, state)
 				if type(value) == "number" then note.scale[key:sub(-1):lower()] = value end
 				return
 			end
-			if key == "noteData" and type(value) == "number" and value >= 0 and value % 1 == 0 then
-				if note.direction ~= value % 4 then
-					note.direction = value % 4
-					note:setSkin(note.skin)
-				end
+			if key == "noteData" or key == "column" then
+				if type(value) ~= "number" or value < 0 or value % 1 ~= 0 then return end
+				local direction = value % 4
+				if direction == note.direction then return end
+				local x, y, alpha = note.x, note.y, note.alpha
+				local sx, sy, sz = note.scale.x, note.scale.y, note.scale.z
+				note:setSkin(note.skin, direction)
+				note.x, note.y, note.alpha = x, y, alpha
+				note.scale:set(sx, sy, sz)
 				return
 			end
 			if key == "sustainLength" then

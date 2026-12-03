@@ -172,16 +172,9 @@ local function loadSustainSkin(sprite, skin, kind, animation, direction)
 	Note.play(sprite, sprite.animation:has(name) and name or animation, true, nil, nil, true)
 end
 
-function Note:setSkin(skin)
-	if skin == self.skin then return end
-	local col = self.direction
-	-- `direction` must never be cleared. It used to be nilled for the duration of
-	-- the reload and restored afterwards, so a note whose direction was already
-	-- nil -- or a reload that raised part way -- left it nil for good. The note
-	-- then crashed the notefield update with
-	--   attempt to perform arithmetic on field 'direction' (a nil value)
-	-- and, when it survived, its sprite was rebuilt in the wrong lane, which is
-	-- what "malformed arrows that drift in a random direction" looked like.
+function Note:setSkin(skin, direction)
+	local col = direction or self.direction
+	if skin == self.skin and col == self.direction then return end
 	self.skin = skin
 
 	self:loadSkinData(skin, "notes", col, true)
