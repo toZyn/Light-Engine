@@ -1,5 +1,6 @@
 local HScript = {}
 local Reflection = require "funkin.backend.scripts.psych.reflection"
+local Resolve = require "funkin.backend.scripts.psych.resolve"
 local Gameplay = require "funkin.backend.scripts.psych.gameplay"
 local Notes = require "funkin.backend.scripts.psych.notes"
 local createRuntime
@@ -86,7 +87,7 @@ end
 
 local function camera(compat, api, name, field, native)
 	local function actual()
-		local object = native or compat:_root(field)
+		local object = native or Resolve.camera(compat.state, field)
 		-- A PlayState under construction (or a substate) may not own a HUD camera
 		-- yet. Returning nil made `game.camHUD.height` nil, and mods that size
 		-- their own sprites from it died with
@@ -431,7 +432,7 @@ function HScript.install(compat, api)
 		local cameras = {[camGame] = "camGame", [gameProxy.camHUD] = "camHUD", [gameProxy.camOther] = "camOther"}
 		for proxy, name in pairs(cameras) do
 			rawset(proxy, "setFilters", function(_, filters)
-				setFilters("_runtimeShader" .. name, assert(compat:_root(name), "HScript camera unavailable"), filters)
+				setFilters("_runtimeShader" .. name, assert(Resolve.camera(compat.state, name), "HScript camera unavailable"), filters)
 			end)
 		end
 		installCameras(session, compat, flxG, cameras, setFilters)

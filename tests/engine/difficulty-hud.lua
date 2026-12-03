@@ -506,6 +506,7 @@ function onEvent(name:String, a:String, b:String) {
    assert(vars.getProperty('spaced tag.scale[0]') == 4)
    assert(vars.getProperty('opponentCameraOffset[0]') == 0)
    assert(not pcall(vars.rawset, {1}, 1, nil))
+   state.psychVariables.camOther = true
    vars.runHaxeCode([[
     trace("shader filter probe");
     game.camOther.setFilters([new ShaderFilter(game.getLuaObject("shaderTarget").shader)]);
@@ -514,6 +515,7 @@ function onEvent(name:String, a:String, b:String) {
    vars.removeSpriteShader("shaderTarget")
    assert(state.camOther.shader:hasUniform("amount"))
    vars.runHaxeCode("game.camOther.setFilters([]);")
+   state.psychVariables.camOther = nil
    local engineClear = table.clear
    vars.table.clear = function() error('script-local clear') end
    assert(table.clear == engineClear)

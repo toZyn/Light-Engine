@@ -30,11 +30,11 @@ local function setPlaystate(state, key, value)
 end
 
 local function camera(state, name)
-	if name == "camGame" or name == "camera" then return state.camGame or game.camera end
-	if name == "camHUD" then return state.camHUD or game.camera end
-	if name == "camOther" then return state.camOther or game.camera end
-	if name == "camNotes" then return state.camNotes or game.camera end
-	return nil
+	if name == "camera" then name = "camGame" end
+	if name ~= "camGame" and name ~= "camHUD" and name ~= "camOther" and name ~= "camNotes" then return end
+	local object = state[name]
+	if type(object) == "table" and type(object.is) == "function" and object:is(Camera) then return object end
+	return game.camera
 end
 
 local function icon(state, name)
