@@ -1,5 +1,5 @@
 check('Psych counters and globals exist before script source and onCreate', function()
- local Globals = require 'funkin.backend.scripts.psych.globals'
+ local Globals = require 'engine-addons.psych-runtime.modules.psych.globals'
  local state = {score=0,misses=0,songHits=0,combo=0}
  Globals.initializeState(state)
  local json = loxreq 'lib.json'
@@ -35,7 +35,7 @@ check('Psych counters and globals exist before script source and onCreate', func
 end)
 
 check('onCreate reads PlayState counters and preserves zero strum defaults', function()
- local Globals = require 'funkin.backend.scripts.psych.globals'
+ local Globals = require 'engine-addons.psych-runtime.modules.psych.globals'
  local state = Group()
  state.score,state.misses,state.songHits,state.combo = 0,0,0,0
  Globals.initializeState(state)
@@ -61,8 +61,8 @@ end)
 check('Psych rating thresholds full combo and callback ordering match original Haxe methods', function()
  local json = loxreq 'lib.json'
  local cases = json.decode(assert(love.filesystem.read('tests/fixtures/psych-1.0.4/rating.json')))
- local Globals = require 'funkin.backend.scripts.psych.globals'
- local Rating = require 'funkin.backend.scripts.psych.rating'
+ local Globals = require 'engine-addons.psych-runtime.modules.psych.globals'
+ local Rating = require 'engine-addons.psych-runtime.modules.psych.rating'
  for index, case in ipairs(cases) do
   local state = {score=0,misses=case.input.misses,songHits=0,combo=0}
   Globals.initializeState(state)
@@ -84,7 +84,7 @@ check('Psych rating thresholds full combo and callback ordering match original H
 end)
 
 check('stage base coordinates initialize globals without character offsets', function()
- local Globals = require 'funkin.backend.scripts.psych.globals'
+ local Globals = require 'engine-addons.psych-runtime.modules.psych.globals'
  local state = {stage={data={characters={bf={position={123,456}},dad={position={-50,60}},gf={position={700,800}}}}}}
  Globals.prepare(state,{stage='fixture'})
  local values=Globals.initial(state,{speed=1,player1='bf-fixture',player2='dad-fixture',gfVersion='gf-fixture'})
@@ -98,7 +98,7 @@ check('stage base coordinates initialize globals without character offsets', fun
 end)
 
 check('all 106 Psych constructor globals match the original Haxe set calls', function()
- local Globals = require 'funkin.backend.scripts.psych.globals'
+ local Globals = require 'engine-addons.psych-runtime.modules.psych.globals'
  local json = loxreq 'lib.json'
  local expected=json.decode(assert(love.filesystem.read('tests/fixtures/psych-1.0.4/globals.json')))
  local previous={prefs=ClientPrefs.data,mod=Mods.currentMod,music=game.sound.music,width=game.width,height=game.height,deaths=GameOverSubstate.deaths}
@@ -134,7 +134,7 @@ check('all 106 Psych constructor globals match the original Haxe set calls', fun
 end)
 
 check('stopped rating hooks retain overrides and still reach score callbacks', function()
- local Globals=require 'funkin.backend.scripts.psych.globals'
+ local Globals=require 'engine-addons.psych-runtime.modules.psych.globals'
  for _, stopScore in ipairs({false,true}) do
   local state=Group();state.score,state.misses,state.songHits,state.combo=70,2,3,4
   Globals.initializeState(state);state.stage={psych=true}
@@ -163,7 +163,7 @@ end)
 check('rating setters publish state and globals without recalculating', function()
  local state=Group();local values={}
  state.scripts={set=function(_,name,value) values[name]=value end}
- local api={};require('funkin.backend.scripts.psych.gameplay').install({state=state,script={},_active=function() end},api)
+ local api={};require('engine-addons.psych-runtime.modules.psych.gameplay').install({state=state,script={},_active=function() end},api)
  assert(api.setRatingPercent(.42)==nil and state.ratingPercent==.42 and values.rating==.42)
  assert(api.setRatingName('Custom')==nil and state.ratingName=='Custom' and values.ratingName=='Custom')
  assert(api.setRatingFC('FC')==nil and state.ratingFC=='FC' and values.ratingFC=='FC')

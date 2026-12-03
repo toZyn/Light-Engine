@@ -363,7 +363,7 @@ function Notefield:update(dt)
 				note.gf = chartNote.gf
 				note.animSuffix = chartNote.animSuffix
 				if note.animSuffix ~= nil or chartNote.psychProperties then
-					local psychNotes = require "funkin.backend.scripts.psych.notes"
+					local psychNotes = require "engine-addons.psych-runtime.modules.psych.notes"
 					local player = self.state and self.state.playerNotefield
 					if note.animSuffix ~= nil then psychNotes.applyType(note, chartNote.k, self == player) end
 					if chartNote.psychProperties then

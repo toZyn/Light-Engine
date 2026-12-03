@@ -105,7 +105,7 @@ function Psych.prepareVideos(chart)
 	for _, file in ipairs(love.filesystem.getDirectoryItems(root .. "videos")) do
 		local name = file:match("^(.+)%.mp4$")
 		if referenced[name] and not love.filesystem.getInfo(paths.getPath("videos/" .. name .. ".ogv"), "file") then
-			require("funkin.backend.video-convert").prepare(root .. "videos/" .. file)
+			require("engine-addons.psych-runtime.modules.video-convert").prepare(root .. "videos/" .. file)
 		end
 	end
 end
@@ -113,7 +113,7 @@ end
 function Psych.loadScripts(state, handler, song, chart)
 	local root = Psych.root()
 	if not root then return end
-	local globals = require 'funkin.backend.scripts.psych.globals'
+	local globals = require 'engine-addons.psych-runtime.modules.psych.globals'
 	globals.prepare(state, chart)
 	state.psychLoadedSongPath = song
 	local _, chartPath = Psych.chart(song, PlayState.songDifficulty)

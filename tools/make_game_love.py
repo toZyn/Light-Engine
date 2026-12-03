@@ -61,6 +61,9 @@ REQUIRED_ENTRIES = (
     "funkin/ui/mods/modcard.lua",
     "funkin/ui/mods/searchbox.lua",
     "funkin/ui/mods/selectionlist.lua",
+    "engine-addons/psych-runtime/meta.json",
+    "engine-addons/psych-runtime/modules/psych/runtime.lua",
+    "engine-addons/psych-runtime/modules/psych/upstream.lua",
 )
 
 

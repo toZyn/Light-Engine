@@ -27,7 +27,7 @@ REQUIRED = ["setProperty", "getProperty", "makeLuaText", "keyboardPressed",
 
 HARNESS = """
 package.path = './?.lua;' .. package.path
-local Bindings = require('funkin.backend.scripts.psych.bindings')
+local Bindings = require('engine-addons.psych-runtime.modules.psych.bindings')
 
 -- Load the shim through the engine's own loader, not a copy of it. A harness that
 -- reimplements the loader tests the harness: the first version set its own

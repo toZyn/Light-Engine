@@ -1,6 +1,6 @@
 ---@class PlayState:State
 local PlayState = State:extend("PlayState")
-local Psych = require "funkin.backend.modding.psych"
+local Psych = require "engine-addons.psych-runtime.modules.adapter"
 local TimeIndex = require "funkin.backend.timeindex"
 local SceneJob = require "funkin.backend.scenejob"
 local Scene = require "funkin.backend.scene"
@@ -301,7 +301,7 @@ function PlayState:enterScene()
 	self.inCutscene = false
 	self.health, self.score, self.combo, self.misses, self.songHits = 1, 0, 0, 0, 0
 	self.ratingNeedsRecalc = false
-	require('funkin.backend.scripts.psych.globals').initializeState(self)
+	require('engine-addons.psych-runtime.modules.psych.globals').initializeState(self)
 	for _, rating in ipairs(self.ratings) do self[rating.name .. "s"] = 0 end
 	self.psychArrowSkin = PlayState.SONG.arrowSkin
 	self.psychDisableNoteRGB = PlayState.SONG.disableNoteRGB
@@ -478,7 +478,7 @@ function PlayState:enterScene()
 		end
 	end
 
-	local psychNotes = psych and require "funkin.backend.scripts.psych.notes"
+	local psychNotes = psych and require "engine-addons.psych-runtime.modules.psych.notes"
 	if psychNotes then
 		conductor.catchUpSteps = true
 		psychNotes.prepare(self, PlayState.SONG)
@@ -533,7 +533,7 @@ function PlayState:enterScene()
 		{"enemy",  self.dad,       enemyVocals,  true},
 	}
 	local chartNotes = psychNotes and psychNotes.applyPending(self) or PlayState.SONG.notes
-	local psychSkin = psych and require("funkin.backend.scripts.psych.note-skin")
+	local psychSkin = psych and require("engine-addons.psych-runtime.modules.psych.note-skin")
 	for _, nf in ipairs(config) do
 		SceneJob.checkpoint("Notes: " .. nf[1],0.7)
 		local field, notes = nf[1] .. "Notefield", chartNotes[nf[1]]
@@ -1913,7 +1913,7 @@ function PlayState:recalculateRating(rating, missed)
 		self:popUpScore(rating)
 	end
 	if self.stage and self.stage.psych then
-		require('funkin.backend.scripts.psych.rating').recalculate(self)
+		require('engine-addons.psych-runtime.modules.psych.rating').recalculate(self)
 	elseif self.scripts and self.scripts:call("onRecalculateRating") == Script.Event_Cancel then return end
 	if self.scripts and self.scripts:call("preUpdateScore", missed == true) == Script.Event_Cancel then return end
 	if self.processingNoteHits then

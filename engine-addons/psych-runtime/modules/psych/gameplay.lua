@@ -1,6 +1,6 @@
 local Gameplay = {}
-local Reflection = require "funkin.backend.scripts.psych.reflection"
-local Resolve = require "funkin.backend.scripts.psych.resolve"
+local Reflection = require "engine-addons.psych-runtime.modules.psych.reflection"
+local Resolve = require "engine-addons.psych-runtime.modules.psych.resolve"
 local function cameraPath(class, field)
 	if class == "flixel.FlxG" or class == "FlxG" then
 		local path = type(field) == "string" and field:match("^camera%.(.+)$")

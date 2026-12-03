@@ -79,7 +79,7 @@ check('keyboard hits, misses and pause preserve a native song and mod HUD', func
 
 	local field = state.playerNotefield
 	local note = field:addNote(Note(10, 0, 0, "Hazard", field.skin))
-	local proxy = require("funkin.backend.scripts.psych.notes").note(note, field, state)
+	local proxy = require("engine-addons.psych-runtime.modules.psych.notes").note(note, field, state)
 	proxy.ignoreNote = true
 	proxy.hitCausesMiss = true
 	proxy.missHealth = 0.4

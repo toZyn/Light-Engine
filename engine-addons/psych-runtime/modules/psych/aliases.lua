@@ -1,7 +1,7 @@
 local Aliases = {}
 local AnimationController = loxreq "animation"
 local Animation = loxreq "animation.instance"
-local Hud = require "funkin.backend.scripts.psych.hud"
+local Hud = require "engine-addons.psych-runtime.modules.psych.hud"
 
 local function readOnly(get)
 	return {get = get}

@@ -24,7 +24,7 @@ def main():
     if version != "4.3.7":
         parser.error("Expected Haxe 4.3.7")
 
-    output = ROOT / "funkin/backend/scripts/psych"
+    output = ROOT / "engine-addons/psych-runtime/modules/psych"
     with tempfile.TemporaryDirectory() as directory:
         checkout = Path(directory)
         archive = subprocess.check_output(

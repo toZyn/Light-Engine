@@ -1,6 +1,6 @@
 local Cutscene = {}
 local utf8 = require "utf8"
-local Psych = require "funkin.backend.modding.psych"
+local Psych = require "engine-addons.psych-runtime.modules.adapter"
 
 local function resourceName(name)
 	assert(type(name) == "string" and name:match("^[%w_%-]+$"), "Invalid Psych cutscene name")
@@ -46,7 +46,7 @@ function Cutscene.install(compat, api)
 				return false
 			end
 			local reason
-			path, reason, job = require("funkin.backend.video-convert").prepare(mp4)
+			path, reason, job = require("engine-addons.psych-runtime.modules.video-convert").prepare(mp4)
 			if not path then
 				Logger.log("warn", "[Psych] Could not open " .. mp4 .. ": " .. tostring(reason))
 				return false

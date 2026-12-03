@@ -37,7 +37,7 @@ function Controls.install(ctx, api, psych)
 		local owner = ctx:_owner(tag)
 		local object = owner:_owned(tag, psych)
 		if not object and psych then
-			object = require("funkin.backend.scripts.psych.resolve").get(ctx, tag)
+			object = require("engine-addons.psych-runtime.modules.psych.resolve").get(ctx, tag)
 			if type(object) ~= "table" or type(object.is) ~= "function" or not object:is(Text) then
 				fail("tag must name a Text: " .. tostring(tag))
 			end
@@ -126,7 +126,7 @@ function Controls.install(ctx, api, psych)
 		local object
 		if psych then
 			ctx:_active()
-			object = require("funkin.backend.scripts.psych.resolve").get(ctx, tag)
+			object = require("engine-addons.psych-runtime.modules.psych.resolve").get(ctx, tag)
 			if type(object) ~= "table" or type(object.is) ~= "function" or not object:is(Text) then return false end
 		else
 			object = text(tag)

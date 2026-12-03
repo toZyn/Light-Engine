@@ -1,7 +1,7 @@
 local Tweens = {}
 
-local Resolve = require "funkin.backend.scripts.psych.resolve"
-local Reflection = require "funkin.backend.scripts.psych.reflection"
+local Resolve = require "engine-addons.psych-runtime.modules.psych.resolve"
+local Reflection = require "engine-addons.psych-runtime.modules.psych.reflection"
 
 local function properties(values)
 	if type(values) ~= "table" then return nil end

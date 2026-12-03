@@ -1,7 +1,7 @@
 local Text = {}
 
-local Resolve = require "funkin.backend.scripts.psych.resolve"
-local Reflection = require "funkin.backend.scripts.psych.reflection"
+local Resolve = require "engine-addons.psych-runtime.modules.psych.resolve"
+local Reflection = require "engine-addons.psych-runtime.modules.psych.reflection"
 
 local borderStyles = {
 	none = "none", outline = "normal", outline_fast = "normal", outlinefast = "normal", shadow = "simple"

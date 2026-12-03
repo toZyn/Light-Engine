@@ -15,10 +15,8 @@ on:
       - 'tools/build_psych_lua.py'
       - 'tools/build_psych_hscript.py'
       - 'tools/check_psych_shim.py'
+      - 'engine-addons/psych-runtime/**'
       - 'tools/psych-hscript/**'
-      - 'funkin/backend/scripts/psych/runtime.lua'
-      - 'funkin/backend/scripts/psych/IRIS-LICENSE.txt'
-      - 'funkin/backend/scripts/psych/bindings.lua'
       - 'tools/check_psych_surface.py'
       - 'tests/engine/psych-api-surface.lua'
       - '.github/workflows/psych-lua.yml'
@@ -29,10 +27,8 @@ on:
       - 'tools/build_psych_lua.py'
       - 'tools/build_psych_hscript.py'
       - 'tools/check_psych_shim.py'
+      - 'engine-addons/psych-runtime/**'
       - 'tools/psych-hscript/**'
-      - 'funkin/backend/scripts/psych/runtime.lua'
-      - 'funkin/backend/scripts/psych/IRIS-LICENSE.txt'
-      - 'funkin/backend/scripts/psych/bindings.lua'
       - 'tools/check_psych_surface.py'
       - 'tests/engine/psych-api-surface.lua'
 
@@ -99,6 +95,9 @@ jobs:
           mkdir -p build
           python3 tools/build_psych_lua.py --source /tmp/psych --out build/psych-lua \
             2>&1 | tee build/psych-lua.log
+
+      - name: Verify the addon ships the generated Psych layer
+        run: cmp build/psych-lua/psych-lua.lua engine-addons/psych-runtime/modules/psych/upstream.lua
 
       - name: Report the remaining surface gap
         # Logs are not always readable from automation, so the missing-symbol

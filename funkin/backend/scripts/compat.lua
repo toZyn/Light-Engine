@@ -1,6 +1,6 @@
 -- Explicit, scoped Lua convenience APIs. This does not execute Haxe or translate
 -- whole Psych scripts; native scripts choose which callbacks to forward.
-local Reflection = require "funkin.backend.scripts.psych.reflection"
+local Reflection = require "engine-addons.psych-runtime.modules.psych.reflection"
 
 -- The engine runs on LuaJIT (Lua 5.1): no table.pack/table.unpack.
 local unpack = unpack or table.unpack
@@ -65,7 +65,7 @@ end
 
 local Resolve
 local function resolver()
-	if Resolve == nil then Resolve = require "funkin.backend.scripts.psych.resolve" end
+	if Resolve == nil then Resolve = require "engine-addons.psych-runtime.modules.psych.resolve" end
 	return Resolve
 end
 
@@ -711,17 +711,17 @@ function Compat.new(state, script, psych)
 			local key = type(name) == "string" and name:lower():match("^%s*(.-)%s*$") or ""
 			return psychEases[key] or "linear"
 		end
-		require("funkin.backend.scripts.psych.shaders").install(self, api)
-		require("funkin.backend.scripts.psych.substate").install(self, api)
-		require("funkin.backend.scripts.psych.cutscene").install(self, api)
-		require("funkin.backend.scripts.psych.text").install(self, api)
-		require("funkin.backend.scripts.psych.classes").install(self, api)
-		require("funkin.backend.scripts.psych.tweens").install(self, api)
-		require("funkin.backend.scripts.psych.extras").install(self, api)
-		self.loadHScript = require("funkin.backend.scripts.psych").install(self, api)
+		require("engine-addons.psych-runtime.modules.psych.shaders").install(self, api)
+		require("engine-addons.psych-runtime.modules.psych.substate").install(self, api)
+		require("engine-addons.psych-runtime.modules.psych.cutscene").install(self, api)
+		require("engine-addons.psych-runtime.modules.psych.text").install(self, api)
+		require("engine-addons.psych-runtime.modules.psych.classes").install(self, api)
+		require("engine-addons.psych-runtime.modules.psych.tweens").install(self, api)
+		require("engine-addons.psych-runtime.modules.psych.extras").install(self, api)
+		self.loadHScript = require("engine-addons.psych-runtime.modules.psych.init").install(self, api)
 	end
 	if psych then
-		local Reflection = require("funkin.backend.scripts.psych.reflection")
+		local Reflection = require("engine-addons.psych-runtime.modules.psych.reflection")
 		-- Psych scripts must survive an unsupported call. Psych Engine itself only
 		-- traces the Lua error and returns to the caller, so a missing property must
 		-- never reach Script:call: that path marks the callback failed and the script

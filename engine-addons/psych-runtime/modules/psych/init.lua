@@ -1,8 +1,8 @@
 local HScript = {}
-local Reflection = require "funkin.backend.scripts.psych.reflection"
-local Resolve = require "funkin.backend.scripts.psych.resolve"
-local Gameplay = require "funkin.backend.scripts.psych.gameplay"
-local Notes = require "funkin.backend.scripts.psych.notes"
+local Reflection = require "engine-addons.psych-runtime.modules.psych.reflection"
+local Resolve = require "engine-addons.psych-runtime.modules.psych.resolve"
+local Gameplay = require "engine-addons.psych-runtime.modules.psych.gameplay"
+local Notes = require "engine-addons.psych-runtime.modules.psych.notes"
 local createRuntime
 local haxeLibraries = {
 	FlxG = "flixel", FlxCamera = "flixel", FlxSprite = "flixel", FlxText = "flixel.text", FlxColor = "flixel.util",
@@ -12,7 +12,7 @@ local haxeLibraries = {
 
 local function runtime()
 	if createRuntime then return createRuntime end
-	local loadRuntime = assert(love.filesystem.load("funkin/backend/scripts/psych/runtime.lua"))
+	local loadRuntime = assert(love.filesystem.load("engine-addons/psych-runtime/modules/psych/runtime.lua"))
 	local runtimeTable = setmetatable({unpack = unpack}, {__index = table})
 	local scope = setmetatable({table = runtimeTable}, {__index = _G})
 	scope._G = scope
@@ -38,7 +38,7 @@ local function installRuntimeShaders(interpreter, compat, api, gameProxy)
 		-- leaves the rest of the script unexecuted.
 		local function send(_, uniform, value)
 			if not shader:hasUniform(uniform) then
-				require("funkin.backend.scripts.psych.reflection").warn(
+				require("engine-addons.psych-runtime.modules.psych.reflection").warn(
 					"runtime shader uniform " .. tostring(uniform) .. " is not declared")
 				return false
 			end
@@ -436,12 +436,12 @@ function HScript.install(compat, api)
 	local session
 	local script = compat.script
 	Gameplay.install(compat, api)
-	require("funkin.backend.scripts.psych.input").install(compat, api)
-	require("funkin.backend.scripts.psych.utilities").install(compat, api)
-	require("funkin.backend.scripts.psych.files").install(compat, api)
-	require("funkin.backend.scripts.psych.queries").install(compat, api)
-	require("funkin.backend.scripts.psych.media").install(compat, api)
-	require("funkin.backend.scripts.psych.scripts").install(compat, api)
+	require("engine-addons.psych-runtime.modules.psych.input").install(compat, api)
+	require("engine-addons.psych-runtime.modules.psych.utilities").install(compat, api)
+	require("engine-addons.psych-runtime.modules.psych.files").install(compat, api)
+	require("engine-addons.psych-runtime.modules.psych.queries").install(compat, api)
+	require("engine-addons.psych-runtime.modules.psych.media").install(compat, api)
+	require("engine-addons.psych-runtime.modules.psych.scripts").install(compat, api)
 	local installNoteGroups = Notes.install(compat, api)
 	local function getSession()
 		if session then return session end
@@ -510,8 +510,8 @@ function HScript.install(compat, api)
 		installSprites(session, compat, api, gameProxy, cameras, setShader)
 		installNoteGroups(gameProxy)
 		Gameplay.bind(session, compat, api, gameProxy)
-		require("funkin.backend.scripts.psych.motion").install(session, compat, api)
-		require("funkin.backend.scripts.psych.primitives").install(session, api, flxG)
+		require("engine-addons.psych-runtime.modules.psych.motion").install(session, compat, api)
+		require("engine-addons.psych-runtime.modules.psych.primitives").install(session, api, flxG)
 		local colors = {
 			__name__ = "flixel.util.FlxColor",
 			BLACK = 0xFF000000, WHITE = 0xFFFFFFFF, RED = 0xFFFF0000,

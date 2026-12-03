@@ -1,5 +1,5 @@
 local SceneJob = require "funkin.backend.scenejob"
-local Psych = require "funkin.backend.modding.psych"
+local Psych = require "engine-addons.psych-runtime.modules.adapter"
 local Stage = Group:extend("Stage")
 local psychCharacter = {
 	gf = "gf", gfGroup = "gf", dad = "dad", dadGroup = "dad",

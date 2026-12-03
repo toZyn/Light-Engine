@@ -119,7 +119,7 @@ function Shaders.install(compat, api)
 	api.initLuaShader = function(name)
 		compat:_active()
 		if type(name) ~= "string" or not name:match("^[%w_%-]+$") then
-			require("funkin.backend.scripts.psych.reflection").warn(
+			require("engine-addons.psych-runtime.modules.psych.reflection").warn(
 				"initLuaShader skipped: invalid shader name " .. tostring(name))
 			return false
 		end
@@ -135,7 +135,7 @@ function Shaders.install(compat, api)
 			source = "void main() { gl_FragColor = flixel_texture2D(bitmap, openfl_TextureCoordv); }"
 		end
 		if not source then
-			require("funkin.backend.scripts.psych.reflection").warn(
+			require("engine-addons.psych-runtime.modules.psych.reflection").warn(
 				"Cannot read Psych shader " .. tostring(name) .. ": " .. tostring(message))
 			return false
 		end
@@ -177,7 +177,7 @@ function Shaders.install(compat, api)
 		-- Psych mods attach optional effects and only need the sprite to keep drawing.
 		local ok, shader = pcall(compile, name)
 		if not ok then
-			require("funkin.backend.scripts.psych.reflection").warn(
+			require("engine-addons.psych-runtime.modules.psych.reflection").warn(
 				"shader " .. tostring(name) .. " skipped: " .. tostring(shader))
 			return false
 		end
@@ -194,7 +194,7 @@ function Shaders.install(compat, api)
 				-- callback; returning nil here let `shader.setFloat(...)` throw
 				-- inside the HScript interpreter, which swallowed the error and left
 				-- onCreate half-executed with no diagnostic.
-				require("funkin.backend.scripts.psych.reflection").warn(
+				require("engine-addons.psych-runtime.modules.psych.reflection").warn(
 					"runtime shader " .. tostring(name) .. " unavailable: " .. tostring(shader))
 				return nil
 			end

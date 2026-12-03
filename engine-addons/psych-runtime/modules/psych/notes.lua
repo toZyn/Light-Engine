@@ -1,6 +1,6 @@
 local Notes = {}
-local Reflection = require "funkin.backend.scripts.psych.reflection"
-local PsychSkin = require "funkin.backend.scripts.psych.note-skin"
+local Reflection = require "engine-addons.psych-runtime.modules.psych.reflection"
+local PsychSkin = require "engine-addons.psych-runtime.modules.psych.note-skin"
 local TimeIndex = require "funkin.backend.timeindex"
 local receptorFields = {x = true, y = true, angle = true, alpha = true, visible = true, direction = true}
 local noteFields = {

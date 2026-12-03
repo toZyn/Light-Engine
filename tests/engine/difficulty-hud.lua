@@ -78,7 +78,7 @@ check('Psych layout is detected even with an old disabled preference', function(
  }}
  Mods = {root = 'mods', currentMod = 'fixture'}
  ClientPrefs = {data = {engineCompatibility = false}}
- local Psych = require 'funkin.backend.modding.psych'
+ local Psych = require 'engine-addons.psych-runtime.modules.adapter'
  local legacySetting = Psych.chart('hello', 'normal')
  ClientPrefs.data.engineCompatibility = true
  local key, file = Psych.chart('hello', 'normal')
@@ -249,8 +249,8 @@ end)
 
 if originalLove then
  check('Psych audio uses the character voice suffix and combined player fallback', function()
-  local Psych = require 'funkin.backend.modding.psych'
-  local character = require 'funkin.backend.parser.character.psych'
+  local Psych = require 'engine-addons.psych-runtime.modules.adapter'
+  local character = require 'engine-addons.psych-runtime.modules.character'
   local singer = character.parse({vocals_file = 'Lead', animations = {}, image = 'characters/part-a, characters/part-b'})
   assert(singer.sprite == 'characters/part-a')
   assert(table.concat(singer.spriteSheets, ',') == 'characters/part-a,characters/part-b')
@@ -446,11 +446,11 @@ function onEvent(name:String, a:String, b:String) {
    state:add(state.enemyNotefield)
    game.switchState(state, true)
    game.update(0)
-   require('funkin.backend.modding.psych').loadScripts(state, scripts, song, chart)
+   require('engine-addons.psych-runtime.modules.adapter').loadScripts(state, scripts, song, chart)
    assert(#scripts.scripts == 2 and scripts.scripts[1]._psych and scripts.scripts[2]._psych)
    state.health = 1
    local zoom = game.camera.zoom
-   local timeText = require('funkin.backend.scripts.psych.hud').timeBar(state, 'timeTxt')
+   local timeText = require('engine-addons.psych-runtime.modules.psych.hud').timeBar(state, 'timeTxt')
    local members = #state.members
    scripts:call('create')
    assert(#state.members == members + 2)
@@ -554,7 +554,7 @@ function onEvent(name:String, a:String, b:String) {
    vars.table.clear = function() error('script-local clear') end
    assert(table.clear == engineClear)
    assert(not pcall(vars.table.clear))
-   local Psych = require 'funkin.backend.modding.psych'
+   local Psych = require 'engine-addons.psych-runtime.modules.adapter'
    local save = game.save.data.psychCompletedWeeks
    game.save.data.psychCompletedWeeks = nil
    assert(Psych.weekLocked({startUnlocked = false, weekBefore = 'preceding'}))

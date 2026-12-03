@@ -45,6 +45,14 @@ require OGV for cutscene playback.
 Shaders that rely on OpenFL-specific internals and mods that build or replace
 HaxeFlixel classes require additional runtime support.
 
+The first-party Psych Runtime addon lives in `engine-addons/psych-runtime/`
+and is bundled into the game archive. Selecting a detected Psych mod still
+starts the native Light Engine PlayState. The addon contains the Lua build of
+Psych 1.0.4's `psychlua` layer and the Iris interpreter. String helpers use
+upstream callbacks with conversions for Lua arrays and UTF-8 splitting.
+Other operations still use the addon's Light Engine adapters. The original
+Psych gameplay state, renderer, and desktop executable are not included.
+
 To rebuild the interpreter, use Haxe 4.3.7 and run
 `python3 tools/build_psych_hscript.py /path/to/hscript-iris`. The builder verifies
 the upstream revision, uses only the checked-in Iris source from that revision,

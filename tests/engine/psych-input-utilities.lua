@@ -1,5 +1,5 @@
 check('Psych 1.0.4 utility contracts match Haxe execution', function()
- local Utilities = require 'funkin.backend.scripts.psych.utilities'
+ local Utilities = require 'engine-addons.psych-runtime.modules.psych.utilities'
  local api = {}
  Utilities.install({state = {}, script = {}, _active = function() end}, api)
  Utilities.setRandomSeed(1)
@@ -21,7 +21,7 @@ check('Psych 1.0.4 utility contracts match Haxe execution', function()
 end)
 
 check('Psych input return values and defaults match Haxe execution', function()
- local Input = require 'funkin.backend.scripts.psych.input'
+ local Input = require 'engine-addons.psych-runtime.modules.psych.input'
  local api = {}
  Input.install({_active = function() end}, api)
  local savedControls, savedDevices = controls, game.gamepads.devices
@@ -83,7 +83,7 @@ check('gamepad events keep edges through a frame and separate controllers', func
 end)
 
 check('Psych file contracts match Haxe execution', function()
- local Files = require 'funkin.backend.scripts.psych.files'
+ local Files = require 'engine-addons.psych-runtime.modules.psych.files'
  local api = {}
  Files.install({_active = function() end}, api)
  local originalMods, getPath = Mods.root, paths.getPath

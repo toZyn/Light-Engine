@@ -90,7 +90,7 @@ local function call(script, name, ...)
 			or note.parent == bridge.state.playerNotefield and "goodNoteHit" or "opponentNoteHit"
 		if not script:hasCallback(callback) then return end
 		if script.hscriptCall then
-			local proxy = require("funkin.backend.scripts.psych").note(note, bridge.state.playerNotefield, bridge.state)
+			local proxy = require("engine-addons.psych-runtime.modules.psych.init").note(note, bridge.state.playerNotefield, bridge.state)
 			return script:call(callback, proxy)
 		end
 		local index = bridge.psychNoteIndex(note)
@@ -177,7 +177,7 @@ function ScriptsHandler:event(func, event)
 			if script:hasCallback(name) then
 				local result
 				if script.hscriptCall then
-					result = script:call(name, require("funkin.backend.scripts.psych").note(note, bridge.state.playerNotefield, bridge.state))
+					result = script:call(name, require("engine-addons.psych-runtime.modules.psych.init").note(note, bridge.state.playerNotefield, bridge.state))
 				else
 					result = script:call(name, bridge.psychNoteIndex(note), note.direction, note.type or "", false)
 				end

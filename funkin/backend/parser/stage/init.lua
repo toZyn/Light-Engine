@@ -29,7 +29,7 @@ local StageParse = {}
 
 function StageParse.get(stage)
 	local key = "data/stages/" .. stage
-	local root = require("funkin.backend.modding.psych").root()
+	local root = require("engine-addons.psych-runtime.modules.adapter").root()
 	local path = paths.getPath(key .. ".json")
 	if root and path == root .. "stages/" .. stage .. ".json" then
 		return paths.getJSON(key, {relaxedObjectSeparators = true})

@@ -7,6 +7,7 @@ on:
       - 'main.lua'
       - 'conf.lua'
       - 'funkin/**'
+      - 'engine-addons/**'
       - 'loxel/**'
       - 'lib/**'
       - 'assets/**'

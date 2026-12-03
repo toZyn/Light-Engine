@@ -1,6 +1,6 @@
-local Reflection = require "funkin.backend.scripts.psych.reflection"
-local Aliases = require "funkin.backend.scripts.psych.aliases"
-local Hud = require "funkin.backend.scripts.psych.hud"
+local Reflection = require "engine-addons.psych-runtime.modules.psych.reflection"
+local Aliases = require "engine-addons.psych-runtime.modules.psych.aliases"
+local Hud = require "engine-addons.psych-runtime.modules.psych.hud"
 
 -- LuaJIT/Lua 5.1 has no table.unpack.
 local unpack = unpack or table.unpack

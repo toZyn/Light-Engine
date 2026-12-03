@@ -1,7 +1,7 @@
 local Extras = {}
 
-local Resolve = require "funkin.backend.scripts.psych.resolve"
-local Reflection = require "funkin.backend.scripts.psych.reflection"
+local Resolve = require "engine-addons.psych-runtime.modules.psych.resolve"
+local Reflection = require "engine-addons.psych-runtime.modules.psych.reflection"
 
 local function trim(value)
 	return tostring(value or ""):match("^%s*(.-)%s*$")
@@ -135,11 +135,11 @@ function Extras.install(compat, api)
 	api.updateScoreText = function()
 		compat:_active()
 		if state.updateInformation then state:updateInformation() end
-		return require("funkin.backend.scripts.psych.hud").updateScoreText(state)
+		return require("engine-addons.psych-runtime.modules.psych.hud").updateScoreText(state)
 	end
 	api.setTimeBarColors = function(left, right)
 		compat:_active()
-		local bar = require("funkin.backend.scripts.psych.hud").timeBar(state, "timeBar")
+		local bar = require("engine-addons.psych-runtime.modules.psych.hud").timeBar(state, "timeBar")
 		if not bar or not bar.setColors then return end
 		local leftColor = (left ~= nil and left ~= "") and api.psychColorFromString(left) or nil
 		local rightColor = (right ~= nil and right ~= "") and api.psychColorFromString(right) or nil
