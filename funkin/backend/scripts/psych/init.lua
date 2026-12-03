@@ -523,6 +523,9 @@ function HScript.install(compat, api)
 		session:bind("FlxColor", colors)
 		session:expose("flixel.util.FlxColor", colors)
 		local countdown = {THREE = 0, TWO = 1, ONE = 2, GO = 3, START = 4}
+		local system = {gc = function() collectgarbage("collect") end}
+		session:expose("openfl.system.System", system)
+		session:bind("openfl", {system = {System = system}})
 		session:bind("Countdown", countdown)
 		session:expose("states.PlayState.Countdown", countdown)
 		session:bind("Function_Continue", Script.Event_Continue)

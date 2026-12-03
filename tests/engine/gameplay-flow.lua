@@ -258,6 +258,10 @@ function onCreatePost()
 	assert(getProperty("borderProbe.borderSize") == 4)
 	setVar("fixtureCreated", true)
 end
+function fixtureDispatch(value)
+	if value == 0 then return Function_StopLua end
+	return value + 1
+end
 function goodNoteHit(index, direction, noteType)
 	assert(index >= 0)
 	assert(type(getPropertyFromGroup('notes', index, 'rating')) == 'string')
@@ -268,6 +272,9 @@ function goodNoteHit(index, direction, noteType)
 end
 ]]))
 	assert(love.filesystem.write(mod .. '/custom_events/Playback Probe.lua', [[
+function fixtureDispatch(value)
+	if value == 0 then return 99 end
+end
 function onEvent(name, first, second)
 	if name ~= "Playback Probe" then return end
 	assert(getProperty('unspawnNotes.length') == 2)
@@ -336,6 +343,26 @@ end
 		probe.variables.setPropertyFromGroup('notes', index, 'sustainLength', 0)
 		assert(hold.sustainTime == 0 and not hold.sustain)
 		local api = probe.variables
+		assert(api.callOnLuas('fixtureDispatch', {41}) == api.Function_Continue)
+		assert(api.callOnScripts('fixtureDispatch', {41}, false, false) == 42)
+		assert(api.callOnLuas('fixtureDispatch', {0}, false, false) == api.Function_StopLua)
+		assert(api.callOnLuas('fixtureDispatch', {0}, true, false) == 99)
+		api.setOnLuas('sharedFixtureValue', 7, true)
+		assert(api.sharedFixtureValue == nil)
+		for _, peer in ipairs(state.scripts.scripts) do
+			if peer.path:match('/Playback Probe.lua$') then assert(peer.variables.sharedFixtureValue == 7) end
+		end
+		assert(api.callOnLuas('fixtureDispatch', {41}, false, false, {probe.path}) == api.Function_Continue)
+		assert(api.callOnLuas('fixtureDispatch', {41}, false, false, nil, {42}) == api.Function_Continue)
+		assert(type(api.getPropertyFromGroup('strumLineNotes', '0', 'x')) == 'number')
+		assert(type(api.getProperty('dad.healthColorArray')[1]) == 'number')
+		api.runHaxeCode('openfl.system.System.gc(); game.iconP1.changeIcon("face");')
+		assert(state.healthBar.iconP1.char == 'face')
+		local splash = assert(player.receptors[1]:spawnSplash())
+		local splashCount = api.getProperty('grpNoteSplashes.length')
+		assert(splashCount > 0)
+		assert(api.getPropertyFromGroup('grpNoteSplashes', splashCount - 1, 'alpha') == splash.alpha)
+		assert(api.getProperty('notes.members[' .. index .. '].noteData') == hold.direction)
 		local label = probe._psych.objects.borderProbe
 		assert(label.cameras[1] == state.camHUD and label.scrollFactor.x == 0 and label.scrollFactor.y == 0)
 		assert(api.setObjectCamera('borderProbe', 'other') and label.cameras[1] == state.camOther)

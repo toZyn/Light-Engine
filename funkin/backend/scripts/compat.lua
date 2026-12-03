@@ -684,8 +684,10 @@ function Compat.new(state, script, psych)
 			self.state:pushEvent(tostring(name), {v1, v2}, psych)
 		end
 	end
-	api.runHaxeCode = function() fail("runHaxeCode is unsupported; use native Lua engine APIs") end
-	api.runHaxeFunction = function() fail("runHaxeFunction is unsupported; use native Lua engine APIs") end
+	if not psych then
+		api.runHaxeCode = function() fail("runHaxeCode is unsupported; use native Lua engine APIs") end
+		api.runHaxeFunction = function() fail("runHaxeFunction is unsupported; use native Lua engine APIs") end
+	end
 	require("funkin.backend.scripts.compat-controls").install(self, api, psych)
 	if psych then
 		api.psychEase = function(name)

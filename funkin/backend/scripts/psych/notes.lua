@@ -372,8 +372,23 @@ function Notes.install(compat, api)
 		return group == "notes" and "activeNotes" or "lanes"
 	end
 
+	local function splash(position)
+		local count = 0
+		for _, side in ipairs({"enemyNotefield", "playerNotefield"}) do
+			local field = state[side]
+			for _, receptor in ipairs(field and field.receptors or {}) do
+				local members = receptor.splashes.members
+				if position and position <= count + #members then return members[position - count] end
+				count = count + #members
+			end
+		end
+		if not position then return count end
+	end
+
 	local function member(group, index)
-		if type(index) ~= "number" or index < 0 or index % 1 ~= 0 then return end
+		index = tonumber(index)
+		if not index or index < 0 or index % 1 ~= 0 then return end
+		if group == "grpNoteSplashes" then return splash(index + 1) end
 		if group == "unspawnNotes" then return pendingMember(state, pendingNotes(state)[index + 1]) end
 		local first, second = fields(group)
 		local size = count(first, kind(group))
@@ -384,7 +399,7 @@ function Notes.install(compat, api)
 		if note then return Notes.note(note, state.playerNotefield, state) end
 	end
 
-	local groups = {unspawnNotes = true, notes = true, strumLineNotes = true, playerStrums = true, opponentStrums = true}
+	local groups = {grpNoteSplashes = true, unspawnNotes = true, notes = true, strumLineNotes = true, playerStrums = true, opponentStrums = true}
 	local get, set = api.getPropertyFromGroup, api.setPropertyFromGroup
 	api.getPropertyFromGroup = function(group, index, property)
 		if not groups[group] then return get(group, index, property) end
@@ -411,7 +426,8 @@ function Notes.install(compat, api)
 	local removeFromGroup = api.removeFromGroup
 	api.removeFromGroup = function(group, index, ...)
 		if group ~= "notes" and group ~= "unspawnNotes" then return removeFromGroup(group, index, ...) end
-		if type(index) ~= "number" or index < 0 or index % 1 ~= 0 then return end
+		index = tonumber(index)
+		if not index or index < 0 or index % 1 ~= 0 then return end
 		if group == "unspawnNotes" then
 			local entry = pendingNotes(state)[index + 1]
 			if entry then updatePending(state, entry) end
@@ -424,8 +440,12 @@ function Notes.install(compat, api)
 	end
 	local getProperty = api.getProperty
 	api.getProperty = function(path)
-		local group = type(path) == "string" and path:match("^([%w_]+)%.length$")
+		if type(path) ~= "string" then return getProperty(path) end
+		local name, index, field = path:match("^([%w_]+)%.members%[(%d+)%]%.(.+)$")
+		if groups[name] then return api.getPropertyFromGroup(name, tonumber(index), field) end
+		local group = path:match("^([%w_]+)%.length$")
 		if not groups[group] then return getProperty(path) end
+		if group == "grpNoteSplashes" then return splash() end
 		if group == "unspawnNotes" then
 			local player, enemy = state.playerNotefield, state.enemyNotefield
 			if not player or not enemy then return #pendingNotes(state) end

@@ -172,6 +172,12 @@ function Gameplay.bind(interpreter, compat, api, gameProxy)
 			end
 		})
 	end
+	for _, key in ipairs({"iconP1", "iconP2"}) do
+		gameProxy[key] = {changeIcon = function(_, icon)
+			local member = Resolve.root(compat, key)
+			if member then return member:changeIcon(icon) end
+		end}
+	end
 	local psychExtras = {}
 	setmetatable(gameProxy, {
 		__index = function(_, key)

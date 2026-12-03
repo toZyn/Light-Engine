@@ -139,6 +139,10 @@ Aliases.character = {
 	curCharacter = {get = function(character) return character.char end,
 		set = function(character, value) character.char = value end},
 	healthIcon = {field = "icon"},
+	healthColorArray = readOnly(function(character)
+		local r, g, b = Color.get(Color.fromString(character.iconColor or "#FF0000"))
+		return {math.floor(r * 255 + 0.5), math.floor(g * 255 + 0.5), math.floor(b * 255 + 0.5)}
+	end),
 	cameraPosition = {field = "cameraPosition"},
 	animOffsets = {field = "animOffsets"},
 	animationsArray = {field = "animationsTable"},
