@@ -70,7 +70,9 @@ These checks execute isolated Psych Haxe source and a C++ zeroed-allocation prob
   camera filters. The original VCR, lights, uh and Bloom callbacks were also
   checked directly at the steps that install their effects, with a resize and
   script cleanup. The song’s final timer callback was checked separately against
-  the native health bar and icons.
+  the native health bar and icons. The full Encore chart also returned to Freeplay
+  with zero callback errors in a 6× botplay run. The stock mod archive remained
+  unchanged.
 
   Startup scripts can inspect pending notes and change their side, direction
   and spawn properties. Individual sustain segments and changes to the pending

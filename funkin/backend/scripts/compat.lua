@@ -139,7 +139,7 @@ function Compat:_setFromGroup(group, index, property, value, allowMaps, allowIns
 	return Reflection.set(member, property, value)
 end
 
-function Compat:_object(tag)
+function Compat:_object(tag, optional)
 	self:_active()
 	local object
 	if self.script._psych then
@@ -148,11 +148,11 @@ function Compat:_object(tag)
 		local _, _, value = self:_resolve(tag)
 		object = value
 	end
-	if not object then fail("missing object: " .. tostring(tag)) end
+	if not object and not optional then fail("missing object: " .. tostring(tag)) end
 	return object
 end
 
-function Compat:_owned(tag)
+function Compat:_owned(tag, optional)
 	self:_active()
 	local object = self.objects[tag]
 	if object then return object end
@@ -170,7 +170,7 @@ function Compat:_owned(tag)
 			return context.objects[tag]
 		end
 	end
-	fail("sprite tag is not owned by this context: " .. tostring(tag))
+	if not optional then fail("sprite tag is not owned by this context: " .. tostring(tag)) end
 end
 
 function Compat:_remove(tag, destroy)
@@ -185,7 +185,8 @@ function Compat:_remove(tag, destroy)
 			end
 		end
 	end
-	local object = self:_owned(tag)
+	local object = self:_owned(tag, self.script._psych ~= nil)
+	if not object then return end
 	if self.added[tag] then self.state:remove(object); self.added[tag] = nil end
 	if destroy then
 		object:destroy()
@@ -451,7 +452,8 @@ function Compat.new(state, script, psych)
 	api.makeAnimatedLuaSprite = function(tag, image, x, y) return self:_sprite(tag, image, x, y, true) end
 	api.makeGraphic = function(tag, width, height, color)
 		local owner = self:_owner(tag)
-		local sprite = owner:_owned(tag)
+		local sprite = owner:_owned(tag, psych)
+		if not sprite then return end
 		positive(width, "graphic width"); positive(height, "graphic height")
 		if width % 1 ~= 0 or height % 1 ~= 0 then fail("graphic dimensions must be integers") end
 		local hex = tostring(color or "FFFFFF"):gsub("^#", ""):gsub("^0[xX]", "")
@@ -468,7 +470,8 @@ function Compat.new(state, script, psych)
 	end
 	api.addLuaSprite = function(tag, front)
 		local owner = self:_owner(tag)
-		local sprite = owner:_owned(tag)
+		local sprite = owner:_owned(tag, psych)
+		if not sprite then return end
 		if owner.added[tag] then
 			if psych then return sprite end
 			self.state:remove(sprite)

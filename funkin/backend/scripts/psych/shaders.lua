@@ -172,7 +172,7 @@ function Shaders.install(compat, api)
 
 	api.setSpriteShader = function(tag, name)
 		compat:_active()
-		local object = compat:_object(tag)
+		local object = compat:_object(tag, true)
 		if not object then return false end
 		-- A shader that fails to compile must not take the whole script with it:
 		-- Psych mods attach optional effects and only need the sprite to keep drawing.

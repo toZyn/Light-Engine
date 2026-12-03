@@ -314,6 +314,10 @@ function onCreate()
  assert(setSpriteShader('shaderTarget', 'tint'))
  assert(setShaderFloat('shaderTarget', 'amount', 0.5))
  assert(setShaderFloat('not-yet-created', 'amount', 0.5) == false)
+ assert(setSpriteShader('not-yet-created', 'tint') == false)
+ assert(makeGraphic('not-yet-created', 4, 4) == nil)
+ assert(addLuaSprite('not-yet-created') == nil)
+ assert(removeLuaSprite('not-yet-created') == nil)
 end
 function onEvent(name, a, b)
  tween = 'script-local'
