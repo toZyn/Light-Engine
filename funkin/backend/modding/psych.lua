@@ -107,12 +107,16 @@ function Psych.loadScripts(state, handler, song, chart)
 		if current and not current.closed then return current, false end
 		if loading[file] or not love.filesystem.getInfo(root .. file, "file") then return end
 		loading[file] = true
-		local script = Script(root .. file, true, false, true, function(instance)
+		local script = Script(root .. file, true, true, true, function(instance)
 			instance.psychRegistry = loaded
 			instance.psychLoadScript = load
 			instance.psychValues = globals.initial(state, chart, root .. file)
 			for key, value in pairs(instance.psychValues) do instance:set(key, value) end
 			instance._psych = require("funkin.backend.scripts.compat").new(state, instance, true)
+			-- A blocked rawset must fail the callback. Returning without mutating the
+			-- table can leave a mod looping forever while it tries to empty it.
+			instance:isolateLibraries()
+			instance:set("rawset", function() error("rawset is unavailable in Psych scripts", 2) end)
 		end, file:match("%.hx$") and loadHScript or nil)
 		loading[file] = nil
 		if script.closed then return end
@@ -153,6 +157,20 @@ end
 
 function Psych.difficultyKey(name)
 	return (name or ""):gsub("[~&;:<>#%s]", "-"):gsub([=[[.,'"%%?!]]=], ""):lower()
+end
+
+function Psych.weekLocked(week)
+	local previous = week.weekBefore
+	local completed = game.save.data.psychCompletedWeeks
+	return not week.startUnlocked and type(previous) == "string" and previous ~= ""
+		and not (completed and completed[previous])
+end
+
+function Psych.completeWeek(week)
+	if week == "" or not Psych.root() then return end
+	local completed = game.save.data.psychCompletedWeeks or {}
+	completed[week] = true
+	game.save.data.psychCompletedWeeks = completed
 end
 
 function Psych.vocals(song, playerSuffix, opponentSuffix, getVoices)

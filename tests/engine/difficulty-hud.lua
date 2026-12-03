@@ -276,7 +276,8 @@ if originalLove then
   assert(love.filesystem.write('fixture-mods/psych/shaders/tint.frag', [[
 #pragma header
 uniform float amount;
-void main() {
+#define mainImage main
+void mainImage() {
  vec4 pixel = flixel_texture2D(bitmap, openfl_TextureCoordv);
  gl_FragColor = vec4(pixel.rgb * amount, pixel.a);
 }
@@ -314,6 +315,7 @@ function onCreate()
  setShaderFloat('shaderTarget', 'amount', 0.5)
 end
 function onEvent(name, a, b)
+ tween = 'script-local'
  lastEvent = name .. ":" .. a .. ":" .. b
  local x = getPropertyFromGroup('playerStrums', 0, 'x')
  noteTweenX('receptor', 4, x + 20, 0.25, 'linear')
@@ -422,6 +424,7 @@ function onEvent(name:String, a:String, b:String) {
    assert(event.t == 300 and event.e == 'Test')
    local scripts, state = ScriptsHandler(), State()
    state.scripts = scripts
+   state.tween = Tween()
    state.camOther = Camera(0, 0, 8, 8)
    state.camOther:resize(8, 8, 1, 1, true)
    state.playerNotefield = Notefield(0, 0, 4, "default")
@@ -494,9 +497,39 @@ function onEvent(name:String, a:String, b:String) {
    assert(state.psychVariables.timerLoops == 2 and state.members[members + 1].x == 56)
    local scale = vars.getPropertyFromGroup('strumLineNotes', 4, 'scale.x')
    assert(type(scale) == 'number')
+   vars.makeLuaSprite('spaced tag')
+   vars.setProperty('spaced tag.y', false)
+   assert(vars.getProperty('spaced tag.y') == 0)
+   vars.scaleObject('spaced tag', 2, 3)
+   assert(vars.getProperty('spaced tag.scale.y') == 3)
+   vars.setProperty('spaced tag.scale[0]', 4)
+   assert(vars.getProperty('spaced tag.scale[0]') == 4)
+   assert(vars.getProperty('opponentCameraOffset[0]') == 0)
+   assert(not pcall(vars.rawset, {1}, 1, nil))
+   vars.runHaxeCode([[
+    trace("shader filter probe");
+    game.camOther.setFilters([new ShaderFilter(game.getLuaObject("shaderTarget").shader)]);
+   ]])
+   assert(state.camOther.shader ~= nil)
+   vars.removeSpriteShader("shaderTarget")
+   assert(state.camOther.shader:hasUniform("amount"))
+   vars.runHaxeCode("game.camOther.setFilters([]);")
+   local engineClear = table.clear
+   vars.table.clear = function() error('script-local clear') end
+   assert(table.clear == engineClear)
+   assert(not pcall(vars.table.clear))
+   local Psych = require 'funkin.backend.modding.psych'
+   local save = game.save.data.psychCompletedWeeks
+   game.save.data.psychCompletedWeeks = nil
+   assert(Psych.weekLocked({startUnlocked = false, weekBefore = 'preceding'}))
+   assert(not Psych.weekLocked({startUnlocked = false, weekBefore = ''}))
+   Psych.completeWeek('preceding')
+   assert(not Psych.weekLocked({startUnlocked = false, weekBefore = 'preceding'}))
+   game.save.data.psychCompletedWeeks = save
    assert(vars.setPropertyFromGroup('strumLineNotes', 4, 'scale.x', scale + 0.25))
    assert(player.receptors[1].scale.x == scale + 0.25)
    assert(state.psychVariables.tweenFinished and player.receptors[1].x == x + 20)
+   assert(type(state.tween.cancelTweensOf) == 'function' and vars.tween == 'script-local')
    local hit = scripts:event('onNoteHit', Events.NoteHit(player, note))
    assert(hit.cancelled and note.noAnimation)
    assert(vars.openCustomSubstate('overlay'))

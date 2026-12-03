@@ -55,6 +55,27 @@ The 0.7.0 API surface was additionally exercised through a Lua harness that boot
 
 These checks execute isolated Psych Haxe source and a C++ zeroed-allocation probe. They do not run a complete compiled Psych executable. The native LÖVE suite also plays a synthetic mod with separate audio tracks and verifies note and custom event callbacks. Third-party mods, physical Android touch, external storage behavior and Mali-G57 rendering remain unverified.
 
+## GameBanana playback checks
+
+- [Chaos Nightmare](https://gamebanana.com/mods/359046), archive 751350.
+  “Phantasm” on Normal started from the “Inner Demons” week in both the official
+  Psych 1.0.4 Linux build and Light Engine. The stage script hid the opponent’s
+  receptors in both engines. Sampled camera coordinates agreed at several song
+  timestamps and differed at others. The runs used botplay and different
+  playback rates, so they do not establish frame-by-frame camera parity.
+- [Final Trouble](https://gamebanana.com/mods/443363), archive 981692.
+  Encore is a Freeplay track. The mod explicitly hides its week from Story Mode.
+  The five original fragment shaders compiled and rendered in a LÖVE probe.
+  Running the original VCR script at steps 547 and 799 applied and cleared both
+  camera filters. Playback also exposed gaps in unspawned notes and private
+  camera properties.
+
+The engine suite checks shader attachment and removal, script globals that
+collide with engine fields, script-local standard libraries, and week unlock
+prerequisites. For a third-party run, check the script failure log and compare
+observable state around the feature under test. A song that keeps playing can
+still have a missing effect or a repeatedly failing callback.
+
 ## Structural notes
 
 Several defects fixed in this release were engine bugs rather than mod bugs, and

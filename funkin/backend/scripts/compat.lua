@@ -141,7 +141,13 @@ end
 
 function Compat:_object(tag)
 	self:_active()
-	local _, _, object = self:_resolve(tag)
+	local object
+	if self.script._psych then
+		object = resolver().get(self, tag)
+	else
+		local _, _, value = self:_resolve(tag)
+		object = value
+	end
 	if not object then fail("missing object: " .. tostring(tag)) end
 	return object
 end
@@ -192,11 +198,19 @@ end
 
 function Compat:_sprite(tag, image, x, y, animated)
 	self:_active()
-	if type(tag) ~= "string" or not tag:match("^[%a_][%w_]*$") then fail("sprite tag must be an identifier") end
+	local psych = self.script._psych ~= nil
+	if psych and type(tag) == "string" then tag = tag:gsub("%.", "") end
+	if type(tag) ~= "string" or tag == "" or (not psych and not tag:match("^[%a_][%w_]*$")) then
+		fail("invalid sprite tag")
+	end
 	local asset
 	if image and image ~= "" then
 		asset = animated and paths.getAtlas(image) or paths.getImage(image)
-		if not asset then fail("missing " .. (animated and "atlas" or "image") .. ": " .. image) end
+		if not asset then
+			local message = "missing " .. (animated and "atlas" or "image") .. ": " .. image
+			if not psych then fail(message) end
+			self:psychWarn(message)
+		end
 	end
 	local object = Sprite(x or 0, y or 0)
 	if asset then

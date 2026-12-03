@@ -3,6 +3,7 @@ local StoryMenuState = State:extend("StoryMenuState")
 local StoryCharacter = require "funkin.ui.storymenu.character"
 local StoryWeek = require "funkin.ui.storymenu.week"
 local Difficulties = require "funkin.backend.difficulties"
+local Psych = require "funkin.backend.modding.psych"
 
 StoryMenuState.curDifficulty = 2
 
@@ -388,9 +389,12 @@ local function normalizeWeekData(data, week)
 	data.name = data.name or data.storyName or data.weekName or week
 	data.sprite = data.sprite or data.itemFile or week
 	data.characters = data.characters or data.weekCharacters or data.chars or {"", "bf", "gf"}
-	if data.locked == nil and data.startUnlocked ~= nil then
+	if Psych.root() and data.locked == nil then
+		data.locked = Psych.weekLocked(data)
+	elseif data.locked == nil and data.startUnlocked ~= nil then
 		data.locked = not data.startUnlocked
 	end
+	if data.locked and data.hiddenUntilUnlocked then return nil end
 	if type(data.difficulties) == "string" then
 		local parsed = {}
 		for part in data.difficulties:gmatch("([^,]+)") do

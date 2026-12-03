@@ -2163,6 +2163,7 @@ function PlayState:endSong(skip)
 			PlayState.canFadeInReceptors = true
 			if not self.usedBotPlay then
 				Highscore.saveWeekScore(PlayState.storyWeekFile, PlayState.storyScore, self.songDifficulty)
+				if not PlayState.practiceMode then Psych.completeWeek(PlayState.storyWeekFile) end
 			end
 			PlayState.storyScore = 0
 

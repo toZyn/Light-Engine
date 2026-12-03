@@ -185,6 +185,14 @@ local mtenv = {
 
 function Script.addToEnv(k, v) modules[k] = modules[k] or v end
 
+function Script:isolateLibraries()
+	for _, name in ipairs({"math", "table", "coroutine", "os", "string"}) do
+		-- Each Psych Lua state has its own standard libraries. Keep extensions
+		-- local while retaining the sandbox's restricted functions.
+		self:set(name, setmetatable({}, {__index = modules[name]}))
+	end
+end
+
 -- Explicit opt-in; native scripts retain their existing callback semantics.
 function Script.createCompatibility(state, script)
 	return require("funkin.backend.scripts.compat").new(state, script)

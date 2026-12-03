@@ -28,8 +28,7 @@ end
 local function installRuntimeShaders(interpreter, compat, gameProxy)
 	local runtimeShaders = compat.psychShaderBindings
 	local proxies, filters = {}, {}
-	local function create(_, name)
-		local shader = runtimeShaders.create(name)
+	local function wrap(shader)
 		if not shader then return end
 		local proxy = {}
 		-- Uniform writes on a shader that never compiled must be no-ops: Psych
@@ -56,7 +55,13 @@ local function installRuntimeShaders(interpreter, compat, gameProxy)
 		return object
 	end
 
-	gameProxy.createRuntimeShader = create
+	function gameProxy:createRuntimeShader(name)
+		return wrap(runtimeShaders.create(name))
+	end
+	function gameProxy:getLuaObject(tag)
+		local object = compat:_owner(tag).objects[tag]
+		if object then return {shader = wrap(runtimeShaders.share(tag, object))} end
+	end
 	local class = {}
 	interpreter:bind("ShaderFilter", class)
 	interpreter:expose("openfl.filters.ShaderFilter", class)
@@ -421,6 +426,7 @@ function HScript.install(compat, api)
 		session:expose("flixel.FlxG", flxG)
 		session:bind("FlxG", flxG)
 		session:bind("game", gameProxy)
+		session:bind("trace", api.debugPrint)
 		local setFilters, setShader = installRuntimeShaders(session, compat, gameProxy)
 		local cameras = {[camGame] = "camGame", [gameProxy.camHUD] = "camHUD", [gameProxy.camOther] = "camOther"}
 		for proxy, name in pairs(cameras) do

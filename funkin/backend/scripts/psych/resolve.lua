@@ -76,6 +76,8 @@ end
 
 function Resolve.get(compat, path, allowMaps)
 	if type(path) ~= "string" then return nil end
+	local owned = compat:_owner(path).objects[path]
+	if owned ~= nil then return owned end
 	local parts = Reflection.split(path)
 	if parts == nil or #parts == 0 then return nil end
 	local first = parts[1]
@@ -84,7 +86,7 @@ function Resolve.get(compat, path, allowMaps)
 	if #parts == 1 then return object end
 	if object == nil then return nil end
 	local variables = compat.state.psychVariables
-	if (first == "this" or first == "instance" or first == "game") and variables[parts[2]] ~= nil then
+	if (first == "this" or first == "instance" or first == "game") and variables and variables[parts[2]] ~= nil then
 		object = variables[parts[2]]
 		return Reflection.readPath(object, {unpack(parts, 3, #parts)})
 	end

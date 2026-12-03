@@ -5,7 +5,18 @@ local function readOnly(get)
 	return {get = get}
 end
 
+local function cameraOffsets(character)
+	return readOnly(function(state)
+		local data = state.stage and state.stage.data
+		local config = data and data.characters[character]
+		return config and config.cameraOffsets or {0, 0}
+	end)
+end
+
 Aliases.playstate = {
+	boyfriendCameraOffset = cameraOffsets("bf"),
+	opponentCameraOffset = cameraOffsets("dad"),
+	girlfriendCameraOffset = cameraOffsets("gf"),
 	camFollowPos = {get = function(state) return state.camFollow end,
 		set = function(state, value) state.camFollow = value end},
 	camGame = {get = function(state) return state.camGame or game.camera end,
@@ -136,11 +147,22 @@ Aliases.text = {
 		end},
 }
 
+Aliases.healthBar = setmetatable({
+	percent = readOnly(function(object) return object.bar.percent end),
+	width = readOnly(function(object) return object.bar.width end),
+	height = readOnly(function(object) return object.bar.height end),
+	flipX = {get = function(object) return object.bar.flipX end,
+		set = function(object, value) object.bar.flipX = value end},
+}, {__index = Aliases.sprite})
+
 local function group(object)
 	if object == nil then return nil end
 	if type(object) ~= "table" then return nil end
 	if object.__psychAlias then return object.__psychAlias end
 	if type(object.is) ~= "function" then return nil end
+	if HealthBar and object:is(HealthBar) then
+		return Aliases.healthBar
+	end
 	if Character and object:is(Character) then return Aliases.character end
 	if Text and object:is(Text) then return Aliases.text end
 	if AnimationController and object:is(AnimationController) then return Aliases.animation end
