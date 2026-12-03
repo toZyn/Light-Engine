@@ -78,7 +78,7 @@ def main(candidates):
         return 1
 
     try:
-        from lupa import LuaRuntime
+        from lupa.luajit21 import LuaRuntime
     except ImportError:
         print("::error title=lupa missing::pip install lupa did not take",
               file=sys.stderr)

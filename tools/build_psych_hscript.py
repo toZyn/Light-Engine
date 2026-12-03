@@ -12,6 +12,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("iris_checkout", type=Path)
     parser.add_argument("--haxe", default="haxe")
+    parser.add_argument("--check", action="store_true", help="verify the committed runtime without replacing it")
     args = parser.parse_args()
     revision = subprocess.check_output(
         ["git", "-C", str(args.iris_checkout), "rev-parse", "HEAD"], text=True
@@ -55,8 +56,16 @@ def main():
             "-D", "lua_vanilla", "-D", "lua-jit", "-D", "hscriptPos", "-dce", "full",
             "-main", "Main", "-lua", str(runtime),
         ], check=True)
-        (output / "runtime.lua").write_text("\n".join(line.rstrip() for line in runtime.read_text().splitlines()) + "\n")
-        shutil.copyfile(checkout / "LICENSE", output / "IRIS-LICENSE.txt")
+        generated = ("\n".join(line.rstrip() for line in runtime.read_text().splitlines()) + "\n").encode("utf-8")
+        if args.check:
+            if (output / "runtime.lua").read_bytes() != generated:
+                raise SystemExit("Committed HScript runtime differs from the pinned Haxe build")
+            if (output / "IRIS-LICENSE.txt").read_bytes() != (checkout / "LICENSE").read_bytes():
+                raise SystemExit("Committed Iris license differs from upstream")
+            print("HScript runtime matches the pinned Haxe build")
+        else:
+            (output / "runtime.lua").write_bytes(generated)
+            shutil.copyfile(checkout / "LICENSE", output / "IRIS-LICENSE.txt")
 
 
 if __name__ == "__main__":
