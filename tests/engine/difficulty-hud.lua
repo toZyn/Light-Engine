@@ -62,7 +62,7 @@ check('variant file info can omit size and modification time', function()
  love = savedLove
  assert(ok and #result == 1 and result[1] == 'Expert', tostring(result))
 end)
-check('Psych layout resolves only for the active mod with compatibility enabled', function()
+check('Psych layout is detected even with an old disabled preference', function()
  local savedLove, savedMods, savedPrefs = love, Mods, ClientPrefs
  local root = 'mods/fixture/'
  local dir = root .. 'data/Hello'
@@ -79,7 +79,7 @@ check('Psych layout resolves only for the active mod with compatibility enabled'
  Mods = {root = 'mods', currentMod = 'fixture'}
  ClientPrefs = {data = {engineCompatibility = false}}
  local Psych = require 'funkin.backend.modding.psych'
- local disabled = Psych.chart('hello', 'normal')
+ local legacySetting = Psych.chart('hello', 'normal')
  ClientPrefs.data.engineCompatibility = true
  local key, file = Psych.chart('hello', 'normal')
  local customKey = Psych.chart('hello', 'Very Hard')
@@ -87,7 +87,7 @@ check('Psych layout resolves only for the active mod with compatibility enabled'
  local alias = Psych.alias('songs/hello/events.json')
  local declared = require('funkin.backend.difficulties').forSong('hello', {'Very Hard'})
  love, Mods, ClientPrefs = savedLove, savedMods, savedPrefs
- assert(disabled == nil and key == 'data/Hello/Hello' and file == dir .. '/Hello.json' and customKey == 'data/Hello/Hello-Very-Hard')
+ assert(legacySetting == key and key == 'data/Hello/Hello' and file == dir .. '/Hello.json' and customKey == 'data/Hello/Hello-Very-Hard')
  assert(table.concat(declared, ',') == 'Normal,Hard,Very Hard')
  assert(table.concat(variants, ',') == 'Normal,hard,very-hard' and alias == 'data/Hello/events.json')
 end)
@@ -269,7 +269,6 @@ if originalLove then
 
  check('Psych chart layout and scoped Lua callbacks work through the engine', function()
   local root, name, song = Mods.root, Mods.currentMod, 'compat-layout-fixture'
-  local enabled = ClientPrefs.data.engineCompatibility
   local dir = 'fixture-mods/psych/data/Compat-Layout-Fixture'
   assert(love.filesystem.createDirectory(dir))
   assert(love.filesystem.createDirectory('fixture-mods/psych/shaders'))
@@ -280,6 +279,14 @@ uniform float amount;
 void mainImage() {
  vec4 pixel = flixel_texture2D(bitmap, openfl_TextureCoordv);
  gl_FragColor = vec4(pixel.rgb * amount, pixel.a);
+}
+]]))
+  assert(love.filesystem.write('fixture-mods/psych/shaders/global-uv.frag', [[
+#pragma header
+vec2 coord = openfl_TextureCoordv.xy;
+vec2 screenCoord = coord * openfl_TextureSize;
+void main() {
+ gl_FragColor = vec4(screenCoord.x / openfl_TextureSize.x, 0.0, 0.0, 1.0);
 }
 ]]))
   assert(love.filesystem.write('fixture-mods/psych/shaders/tint.vert', [[
@@ -408,7 +415,6 @@ function onEvent(name:String, a:String, b:String) {
 }
 ]]))
   Mods.root, Mods.currentMod = 'fixture-mods', 'psych'
-  ClientPrefs.data.engineCompatibility = true
   Parser.clearCache(false)
   local ok, err = xpcall(function()
    local stageDir = 'fixture-mods/psych/stages'
@@ -493,6 +499,17 @@ function onEvent(name:String, a:String, b:String) {
    local filtered = canvas:newImageData()
    assert(math.abs(filtered:getPixel(4, 4) - 0.25) < 0.01)
    filtered:release()
+   assert(vars.setSpriteShader("shaderTarget", "global-uv"))
+   love.graphics.push('all')
+   love.graphics.setCanvas(canvas)
+   love.graphics.clear()
+   love.graphics.setShader(object.shader)
+   love.graphics.draw(object.texture)
+   love.graphics.pop()
+   local gradient = canvas:newImageData()
+   assert(gradient:getPixel(1, 4) < 0.25 and gradient:getPixel(6, 4) > 0.75)
+   gradient:release()
+   assert(vars.setSpriteShader("shaderTarget", "tint"))
    canvas:release()
    assert(vars.haxeNumber == 42 and vars.haxeNext == 43 and vars.haxeBudgetStopped and vars.haxeImportBlocked)
    assert(state.psychVariables.compatBeat == 18 and state.health == 1.2)
@@ -594,7 +611,6 @@ function onEvent(name:String, a:String, b:String) {
    assert(#state.members == members)
   end, debug.traceback)
   Mods.root, Mods.currentMod = root, name
-  ClientPrefs.data.engineCompatibility = enabled
   Parser.clearCache(false)
   assert(ok, err)
  end)

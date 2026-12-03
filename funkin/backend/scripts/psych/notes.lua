@@ -51,16 +51,31 @@ function Notes.note(note, playerField, state)
 	note.psychProperties = extra
 	local function basePosition(key)
 		local field = note.parent
-		local receptor = field and field.receptors[note.direction + 1]
-		if not receptor then return 0 end
-		if key == "x" then return field.x + receptor.x - field.__offsetX end
-		local distance = Note.toPos(note.time - field.time + field.offsetTime, field.speed * note.speed)
-		return field.y + receptor.y + (field.downscroll and -distance or distance)
+		local lane = field and field.lanes[note.direction + 1]
+		if not lane then return 0, 1 end
+		local receptor = lane.receptor
+		local scale = field.groupScale[key] * lane.scale[key]
+		if key == "y" and field.downscroll then scale = -scale end
+		local origin = field.groupOrigin[key]
+		local offset = field[key] + lane[key]
+		if key == "x" then offset = offset - field.__offsetX end
+		offset = origin + (offset - origin) * field.groupScale[key]
+		local position = receptor[key] + receptor.noteOffsets[key]
+		if key == "y" then
+			position = position + Note.toPos(note.time - field.time + field.offsetTime, field.speed * lane.speed * note.speed)
+		end
+		return offset + position * scale, scale
 	end
 	local proxy
 	proxy = setmetatable({}, {
 		__index = function(_, key)
-			if key == "x" or key == "y" then return basePosition(key) + note[key] end
+			if key == "x" or key == "y" then
+				local position, scale = basePosition(key)
+				return position + note[key] * scale
+			end
+			if note.scale and (key == "scaleX" or key == "scaleY") then return note.scale[key:sub(-1):lower()] end
+			if key == "scale" then return note.scale end
+			if key == "offsetX" or key == "offsetY" then return note[key] or 0 end
 			if key == "noteSplashDisabled" then return note.psychSplashDisabled == true end
 			if key == "texture" then return note.skin.psychTexture or (state and state.psychArrowSkin) or "" end
 			if key == "strumTime" then return note.time * 1000 end
@@ -83,7 +98,12 @@ function Notes.note(note, playerField, state)
 		end,
 		__newindex = function(_, key, value)
 			if key == "x" or key == "y" then
-				if type(value) == "number" then note[key] = value - basePosition(key) end
+				local position, scale = basePosition(key)
+				if type(value) == "number" and scale ~= 0 then note[key] = (value - position) / scale end
+				return
+			end
+			if note.scale and (key == "scaleX" or key == "scaleY") then
+				if type(value) == "number" then note.scale[key:sub(-1):lower()] = value end
 				return
 			end
 			if key == "noteData" and type(value) == "number" and value >= 0 and value % 1 == 0 then
@@ -173,6 +193,8 @@ end
 
 function Notes.prepare(state, chart)
 	state.psychChartNotes = chart.notes
+	state.psychNoteEntries = setmetatable({}, {__mode = "kv"})
+	state.psychPendingNotes = nil
 end
 
 local function pendingNotes(state)
@@ -190,7 +212,10 @@ local function pendingNotes(state)
 	local function collect(queue, first, mustPress, field)
 		for index = first, #queue do
 			local note = queue[index]
-			entries[#entries + 1] = {t = note.t, note = note, mustPress = mustPress, field = field, index = index}
+			local entry = state.psychNoteEntries[note] or {t = note.t, note = note}
+			entry.mustPress, entry.field, entry.index = mustPress, field, index
+			state.psychNoteEntries[note] = entry
+			entries[#entries + 1] = entry
 		end
 	end
 	collect(enemyQueue or chart.enemy or {}, enemyIndex or 1, false, enemyQueue and enemy)
@@ -264,8 +289,13 @@ local function updatePending(state, entry, note, mustPress)
 	else
 		table.delete(state.psychPendingNotes.entries, entry)
 	end
-	if note then entry.note, entry.t, entry.mustPress = note, note.t, mustPress
-	else entry.removed = true end
+	state.psychNoteEntries[entry.note] = nil
+	if note then
+		entry.note, entry.t, entry.mustPress = note, note.t, mustPress
+		state.psychNoteEntries[note] = entry
+	else
+		entry.removed = true
+	end
 end
 
 local function pendingMember(state, entry)

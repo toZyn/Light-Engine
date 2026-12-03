@@ -538,7 +538,7 @@ function PlayState:enterScene()
 		end
 		notefield.bot = nf[4]
 		notefield.canSpawnSplash = nf[5] or false
-		notefield.cameras = {self.camNotes}
+		notefield.cameras = {self.stage.psych and self.camHUD or self.camNotes}
 		self:add(notefield)
 		if notes then notefield:makeNotesFromChart(notes) end
 		table.insert(self.notefields, notefield)
@@ -713,7 +713,7 @@ function PlayState:enterScene()
  if self._prepareJob then
   SceneJob.checkpoint("Preparing note graphics",0.98)
   for _,field in ipairs(self.notefields) do
-   if field.is then field:prepareGraphics(self.camNotes) end
+   if field.is then field:prepareGraphics(field.cameras[1]) end
   end
  end
 	paths.finishScene()
@@ -1597,10 +1597,6 @@ function PlayState:update(dt)
 
 	self.camHUD.zoom = util.coolLerp(self.camHUD.zoom, 1, 3, dt * self.camZoomSpeed)
 	self.camNotes.zoom = self.camHUD.zoom
-	if self.stage.psych then
-		self.camNotes.visible = self.camHUD.visible
-		self.camNotes.alpha = self.camHUD.alpha
-	end
 
 	if realDt > 0 and self.startedCountdown and self.canPause ~= false and not inDialogue and controls:pressed("pause") then
 		self:tryPause()

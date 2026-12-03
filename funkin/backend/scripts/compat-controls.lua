@@ -68,8 +68,11 @@ function Controls.install(ctx, api, psych)
 	end
 	if psych then
 		api.setObjectCamera = function(tag, name)
+			local object = ctx:_object(tag, true)
+			if not object then return false end
 			local target = camera(name)
-			ctx:_object(tag).cameras = {target}
+			object.cameras = {target}
+			return true
 		end
 	end
 	local function fontRecord(key, fontSize)
@@ -97,8 +100,12 @@ function Controls.install(ctx, api, psych)
 		value = content(value); width = number(width or 0, "text width", true)
 		x, y = number(x or 0, "text x", true, true), number(y or 0, "text y", true, true)
 		local record = fontRecord(nil, 16)
-		local ok, object = pcall(Text, x, y, value, record.font, Color.WHITE, "left", width > 0 and width or nil)
+		local ok, object = pcall(Text, x, y, value, record.font, Color.WHITE, psych and "center" or "left", width > 0 and width or nil)
 		if not ok then record.font:release(); error(object, 0) end
+		if psych then
+			object.cameras = {camera("hud")}
+			object.scrollFactor:set(0, 0)
+		end
 		ctx:_register(tag, object)
 		ctx.textFonts[tag] = record
 		return object

@@ -292,7 +292,8 @@ function Note:__render(camera)
 	local dir, time, target, speed, psx, psy, psz, prx, pry, prz = self.direction, self.time, self._targetTime, self.speed,
 		sc.x, sc.y, sc.z, rot.x, rot.y, rot.z
 
-	local par, nx, ny, nz, pos, rec, beat, mods = self.parent, px, py, pz, Note.toPos(time - target, speed)
+	local par, nx, ny, nz, pos, rec, beat, mods = self.parent,
+		px + (self.offsetX or 0), py + (self.offsetY or 0), pz, Note.toPos(time - target, speed)
 	Receptor.getDefaultValues(values)
 
 	if par then

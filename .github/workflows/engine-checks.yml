@@ -77,7 +77,7 @@ jobs:
           ASYNC_MOBILE: '1'
         run: |
           xvfb-run -a python3 tools/run_engine_tests.py \
-            --love "$LOVE_BINARY" --logs test-results/mobile-policy async
+            --love "$LOVE_BINARY" --logs test-results/mobile-policy async gameplay-flow difficulty-hud
 
       - name: Verify portable desktop packaging
         run: |

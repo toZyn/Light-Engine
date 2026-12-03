@@ -45,18 +45,17 @@ local function translate(source, vertex)
 	source = source:gsub("void%s+" .. entry .. "%s*%(%s*void%s*%)", "void " .. entry .. "()")
 	local rewritten, mains = source:gsub("void%s+" .. entry .. "%s*%(%s*%)%s*{", "void psychMain(Image bitmap) {")
 	if mains ~= 1 then error("Psych fragment shader must declare one void main()", 2) end
-	local declaration = vertex and "varying vec2 psychUV;\n" or ""
+	local declaration = vertex and "varying vec2 psychUV;\n#define openfl_TextureCoordv psychUV\n"
+		or "#define openfl_TextureCoordv VaryingTexCoord.xy\n"
 	-- `bitmap` is OpenFL's name for the sampled image. LÖVE only exposes it as
 	-- effect()'s Image parameter, so it is threaded into the body as an argument
 	-- (a top-level `Image bitmap;` global is not assignable in GLSL).
 	return declaration .. [[
 extern vec2 openfl_TextureSize;
-vec2 openfl_TextureCoordv;
 vec4 psychOutput;
 ]] .. rewritten .. [[
 
 vec4 effect(vec4 color, Image bitmap, vec2 uv, vec2 screen) {
-	openfl_TextureCoordv = ]] .. (vertex and "psychUV" or "uv") .. [[;
 	psychOutput = vec4(0.0);
 	psychMain(bitmap);
 	return psychOutput * color;

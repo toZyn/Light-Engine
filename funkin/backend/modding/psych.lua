@@ -42,7 +42,7 @@ local function detect(root)
 end
 
 function Psych.root()
-	if not (ClientPrefs and ClientPrefs.data.engineCompatibility and Mods and Mods.currentMod) then return end
+	if not (Mods and Mods.currentMod) then return end
 	local root = Mods.root .. "/" .. Mods.currentMod .. "/"
 	if detected[root] == nil then detected[root] = detect(root) end
 	if detected[root] then return root end

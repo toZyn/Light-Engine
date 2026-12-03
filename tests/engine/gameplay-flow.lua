@@ -198,7 +198,8 @@ check('Psych step callbacks catch up after a late frame without replaying a seek
 	conductor:update(20510, true)
 	game.sound.music = music
 	conductor:destroy()
-	assert(table.concat(steps, ',') == '1,2,3,4,160,164')
+	assert(#steps == 161 and steps[161] == 164)
+	for index = 1, 160 do assert(steps[index] == index) end
 end)
 
 check('Psych mod plays from its original folders with split voices and custom scripts', function()
@@ -231,6 +232,8 @@ function onCreatePost()
 	assert(setTextString("borderProbe", "before creation") == false)
 	makeLuaText("borderProbe", "probe", 100, 0, 0)
 	assert(setTextString("borderProbe", "after creation"))
+	assert(getProperty("borderProbe.alignment") == "center")
+	assert(setObjectCamera("not-yet-created", "hud") == false)
 	setTextAlignment("borderProbe", "CENTER")
 	assert(getProperty("borderProbe.alignment") == "center")
 	setTextAlignment("borderProbe")
@@ -252,8 +255,10 @@ function onEvent(name, first, second)
 	if name ~= "Playback Probe" then return end
 	assert(getProperty('unspawnNotes.length') == 2)
 	assert(getPropertyFromGroup('unspawnNotes', 0, 'strumTime') == 20000)
+	runHaxeCode('var held = game.unspawnNotes.members[0]; function readHeld() { return held.strumTime; }')
 	setPropertyFromGroup('unspawnNotes', 0, 'mustPress', false)
 	setPropertyFromGroup('unspawnNotes', 0, 'strumTime', 3000)
+	assert(runHaxeFunction('readHeld') == 3000)
 	setPropertyFromGroup('unspawnNotes', 0, 'sustainLength', 500)
 	removeFromGroup('unspawnNotes', 1)
 	assert(getProperty('unspawnNotes.length') == 1)
@@ -275,8 +280,9 @@ end
 		game.update(0)
 		assert(state.psychVariables.fixtureCreated)
 		local player = state.playerNotefield
-		assert(#player.chartNotes == 3)
+		assert(#player.chartNotes == 3 and player.cameras[1] == state.camHUD)
 		local opponent = state.enemyNotefield
+		assert(opponent.cameras[1] == state.camHUD)
 		assert(#opponent.chartNotes == 1 and opponent.chartNotes[1].d == 1)
 		opponent.time = 0.5
 		opponent:update(0)
@@ -307,6 +313,14 @@ end
 		probe.variables.setPropertyFromGroup('notes', index, 'sustainLength', 0)
 		assert(hold.sustainTime == 0 and not hold.sustain)
 		local api = probe.variables
+		local label = probe._psych.objects.borderProbe
+		assert(label.cameras[1] == state.camHUD and label.scrollFactor.x == 0 and label.scrollFactor.y == 0)
+		assert(api.setObjectCamera('borderProbe', 'other') and label.cameras[1] == state.camOther)
+		opponent.downscroll = true
+		api.setPropertyFromGroup('notes', index, 'y', 220)
+		assert(math.abs(api.getPropertyFromGroup('notes', index, 'y') - 220) < 1e-6)
+		api.setPropertyFromGroup('notes', index, 'scaleX', 1.4)
+		assert(hold.scale.x == 1.4)
 		hold.psychProperties.fixture = {{alpha = 1, nested = {0, 2}}}
 		assert(api.getPropertyFromGroup('notes', index, 'extraParams.fixture[0].alpha') == 1)
 		api.setPropertyFromGroup('notes', index, 'extraParams.fixture[0].nested[1]', 7)

@@ -363,8 +363,7 @@ function Extras.install(compat, api)
 			warn("setLuaSpriteCamera is deprecated! Use setObjectCamera instead", true)
 			local object = owned(tag)
 			if object == nil then return false end
-			api.setObjectCamera(tag, camera == nil or camera == "" and "game" or camera)
-			return true
+			return api.setObjectCamera(tag, camera)
 		end,
 		scaleLuaSprite = function(tag, x, y)
 			warn("scaleLuaSprite is deprecated! Use scaleObject instead", true)

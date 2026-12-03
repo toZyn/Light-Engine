@@ -75,9 +75,8 @@ function Conductor:update(songPos, seek)
 
 	local step = self.step.i
 	if step ~= olds then
-		-- Replay the steps crossed by a late frame. Large jumps are seeks,
-		-- so they dispatch only the destination.
-		local first = self.catchUpSteps and not seek and step > olds and step - olds <= 16 and olds + 1 or step
+		-- A late frame can cross scripted events. Callers mark explicit seeks.
+		local first = self.catchUpSteps and not seek and step > olds and olds + 1 or step
 		for index = first, step do self.onStep:dispatch(index) end
 	end
 	if self.beat.i ~= oldb then self.onBeat:dispatch(self.beat.i) end
