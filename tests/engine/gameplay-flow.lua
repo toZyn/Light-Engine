@@ -212,7 +212,7 @@ check('Psych mod plays from its original folders with split voices and custom sc
 	assert(love.filesystem.createDirectory(mod .. '/custom_events'))
 	assert(love.filesystem.createDirectory(mod .. '/stages'))
 	assert(love.filesystem.write(mod .. '/stages/compat-stage.json', [=[
-{"boyfriend":[770,100],"opponent":[100,100],"girlfriend":[400,130],"objects":[
+{"stageUI":"custom-pixel","boyfriend":[770,100],"opponent":[100,100],"girlfriend":[400,130],"objects":[
 {"type":"square","name":"backdrop","filters":3,"x":15,"y":20,"scale":[20,30],"scroll":[0.5,0.6],"color":"FF0000"},
 {"type":"gfGroup"},{"type":"dadGroup"},{"type":"boyfriendGroup"},
 {"type":"sprite","name":"imageLayer","image":"menus/title/logoBumpin","filters":3},
@@ -291,6 +291,7 @@ end
 		game.switchState(state, true)
 		game.update(0)
 		assert(state.psychVariables.fixtureCreated)
+		assert(PlayState.SONG.skin.isPixel and state.countdown.antialiasing == false)
 		assert(state.stage.psychObjectNames.backdrop.alpha == 0.5)
 		assert(state.stage.psychObjectNames.storyOnly == nil)
 		assert(state.stage.psychObjectNames.imageLayer.texture ~= Sprite.defaultTexture)

@@ -131,7 +131,14 @@ function PlayState:preload()
   end
  end
 	if PlayState.SONG == nil then PlayState.loadSong("test") end
-	local skin = paths.getSkin(PlayState.SONG and PlayState.SONG.skin or "default")
+	local skinName = PlayState.SONG and PlayState.SONG.skin or "default"
+	if Psych.root() and (skinName == "default" or skinName == "default-pixel") then
+		local stage = Parser.getStage(PlayState.SONG.stage)
+		if stage and stage.isPixelStage ~= nil then
+			skinName = stage.isPixelStage and "default-pixel" or "default"
+		end
+	end
+	local skin = paths.getSkin(skinName)
 	PlayState.SONG.skin = skin
 
 	local function skinPath(type, name) return {type, skin:getPath(name, type)} end
