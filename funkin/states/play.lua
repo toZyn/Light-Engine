@@ -472,6 +472,7 @@ function PlayState:enterScene()
 
 	local psychNotes = psych and require "funkin.backend.scripts.psych.notes"
 	if psychNotes then
+		conductor.catchUpSteps = true
 		psychNotes.prepare(self, PlayState.SONG)
 		self.psychSections = PlayState.SONG.sections
 		self.scripts:call("create")
@@ -1018,7 +1019,7 @@ function PlayState:playSong(daTime)
 		end
 	end
 	lastVocals = nil
-	PlayState.conductor:update(time * 1000)
+	PlayState.conductor:update(time * 1000, daTime ~= nil)
 
 	self.paused = false
 	if Recorder then

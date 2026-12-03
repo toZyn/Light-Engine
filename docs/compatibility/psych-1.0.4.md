@@ -77,6 +77,11 @@ These checks execute isolated Psych Haxe source and a C++ zeroed-allocation prob
   queue during playback still need parity testing. Some assets referenced by
   this third-party release are absent from the downloaded archive.
 
+During Psych playback, a late frame dispatches up to 16 crossed step callbacks.
+Explicit seeks and larger jumps dispatch only the destination. This keeps short
+frame stalls from skipping exact-step triggers without replaying a song section
+after a seek.
+
 The engine suite checks shader attachment and removal, script globals that
 collide with engine fields, script-local standard libraries, and week unlock
 prerequisites. For a third-party run, check the script failure log and compare

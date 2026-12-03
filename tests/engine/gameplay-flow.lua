@@ -184,6 +184,23 @@ check("Psych note textures and score counters work in both note-hit callbacks", 
 	state.enemyNotefield:destroy()
 end)
 
+check('Psych step callbacks catch up after a late frame without replaying a seek', function()
+	local conductor = Conductor({Parser.newTimeChange(0, 120)})
+	conductor.catchUpSteps = true
+	local steps = {}
+	conductor.onStep:add(function(step) steps[#steps + 1] = step end)
+	local music = game.sound.music
+	game.sound.music = {time = 0.51}
+	conductor:update(510)
+	game.sound.music.time = 20.01
+	conductor:update(20010)
+	game.sound.music.time = 20.51
+	conductor:update(20510, true)
+	game.sound.music = music
+	conductor:destroy()
+	assert(table.concat(steps, ',') == '1,2,3,4,160,164')
+end)
+
 check('Psych mod plays from its original folders with split voices and custom scripts', function()
 	local root, current = Mods.root, Mods.currentMod
 	local mod = 'tests-gameplay-mods/psych'
