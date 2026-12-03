@@ -35,9 +35,19 @@ function Controls.install(ctx, api, psych)
 	local function text(tag)
 		ctx:_active()
 		local owner = ctx:_owner(tag)
-		local object = owner:_owned(tag)
+		local object = owner:_owned(tag, psych)
+		if not object and psych then
+			object = require("engine-addons.psych-runtime.modules.psych.resolve").get(ctx, tag)
+			if type(object) ~= "table" or type(object.is) ~= "function" or not object:is(Text) then
+				fail("tag must name a Text: " .. tostring(tag))
+			end
+			ctx.state.psychHudFonts = ctx.state.psychHudFonts or setmetatable({}, {__mode = "k"})
+			local fonts = ctx.state.psychHudFonts[object]
+			if not fonts then fonts = {}; ctx.state.psychHudFonts[object] = fonts end
+			return object, fonts, "font", "vcr.ttf"
+		end
 		if not object.is or not object:is(Text) then fail("tag must name an owned Text: " .. tostring(tag)) end
-		return object, owner.textFonts
+		return object, owner.textFonts, tag
 	end
 	local aliases = {game = "camGame", hud = "camHUD", other = "camOther", notes = "camNotes"}
 	local psychAliases = {
@@ -68,8 +78,11 @@ function Controls.install(ctx, api, psych)
 	end
 	if psych then
 		api.setObjectCamera = function(tag, name)
+			local object = ctx:_object(tag, true)
+			if not object then return false end
 			local target = camera(name)
-			ctx:_object(tag).cameras = {target}
+			object.cameras = {target}
+			return true
 		end
 	end
 	local function fontRecord(key, fontSize)
@@ -97,8 +110,12 @@ function Controls.install(ctx, api, psych)
 		value = content(value); width = number(width or 0, "text width", true)
 		x, y = number(x or 0, "text x", true, true), number(y or 0, "text y", true, true)
 		local record = fontRecord(nil, 16)
-		local ok, object = pcall(Text, x, y, value, record.font, Color.WHITE, "left", width > 0 and width or nil)
+		local ok, object = pcall(Text, x, y, value, record.font, Color.WHITE, psych and "center" or "left", width > 0 and width or nil)
 		if not ok then record.font:release(); error(object, 0) end
+		if psych then
+			object.cameras = {camera("hud")}
+			object.scrollFactor:set(0, 0)
+		end
 		ctx:_register(tag, object)
 		ctx.textFonts[tag] = record
 		return object
@@ -109,7 +126,7 @@ function Controls.install(ctx, api, psych)
 		local object
 		if psych then
 			ctx:_active()
-			object = require("funkin.backend.scripts.psych.resolve").get(ctx, tag)
+			object = require("engine-addons.psych-runtime.modules.psych.resolve").get(ctx, tag)
 			if type(object) ~= "table" or type(object.is) ~= "function" or not object:is(Text) then return false end
 		else
 			object = text(tag)
@@ -129,22 +146,24 @@ function Controls.install(ctx, api, psych)
 		object.alignment = alignment
 	end
 	local function changeFont(tag, object, fonts, key, fontSize)
-		local record = fontRecord(key, size(fontSize))
+		fontSize = size(fontSize)
 		local old = fonts[tag]
+		if old and old.key == key and old.size == fontSize and object.font == old.font then return end
+		local record = fontRecord(key, fontSize)
 		object.font, fonts[tag] = record.font, record
 		object:__updateDimension()
 		if old and old.owned then old.font:release() end
 	end
 	api.setTextSize = function(tag, fontSize)
-		local object, fonts = text(tag)
-		local previous = fonts[tag]
-		changeFont(tag, object, fonts, previous and previous.key, fontSize)
+		local object, fonts, recordKey, defaultFont = text(tag)
+		local previous = fonts[recordKey]
+		changeFont(recordKey, object, fonts, previous and previous.key or defaultFont, fontSize)
 	end
 	api.setTextFont = function(tag, key)
-		local object, fonts = text(tag)
+		local object, fonts, recordKey = text(tag)
 		if type(key) ~= "string" or key == "" then fail("font key must be a nonempty Paths font filename") end
-		local previous = fonts[tag]
-		changeFont(tag, object, fonts, key, previous and previous.size or object.font:getHeight())
+		local previous = fonts[recordKey]
+		changeFont(recordKey, object, fonts, key, previous and previous.size or object.font:getHeight())
 	end
 	local fields = {shake = "__shakeComplete", flash = "__flashComplete", fade = "__fadeComplete"}
 	local function effect(kind, name, duration, forced, tag, color, intensity, axes, fadeIn)

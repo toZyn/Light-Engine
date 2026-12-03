@@ -5,7 +5,7 @@ local codename = require(f .. "codename")
 local vslice = require(f .. "vslice")
 
 local ChartParse = {}
-local Psych = require "funkin.backend.modding.psych"
+local Psych = require "engine-addons.psych-runtime.modules.adapter"
 
 function ChartParse.get(song, diff)
 	song = paths.formatToSongPath(song)

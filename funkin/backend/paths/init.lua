@@ -246,7 +246,7 @@ function paths.clearCache(incoming)
 	collectgarbage()
 end
 
-local Psych = require "funkin.backend.modding.psych"
+local Psych = require "engine-addons.psych-runtime.modules.adapter"
 
 function paths.getMods(key)
 	local root = Mods.root .. "/"

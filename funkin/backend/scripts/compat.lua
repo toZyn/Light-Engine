@@ -1,6 +1,6 @@
 -- Explicit, scoped Lua convenience APIs. This does not execute Haxe or translate
 -- whole Psych scripts; native scripts choose which callbacks to forward.
-local Reflection = require "funkin.backend.scripts.psych.reflection"
+local Reflection = require "engine-addons.psych-runtime.modules.psych.reflection"
 
 -- The engine runs on LuaJIT (Lua 5.1): no table.pack/table.unpack.
 local unpack = unpack or table.unpack
@@ -65,7 +65,7 @@ end
 
 local Resolve
 local function resolver()
-	if Resolve == nil then Resolve = require "funkin.backend.scripts.psych.resolve" end
+	if Resolve == nil then Resolve = require "engine-addons.psych-runtime.modules.psych.resolve" end
 	return Resolve
 end
 
@@ -481,19 +481,29 @@ function Compat.new(state, script, psych)
 		owner.added[tag] = true; return sprite
 	end
 	api.removeLuaSprite = function(tag, destroy) return self:_remove(tag, destroy ~= false) end
-	api.getObjectOrder = function(tag)
+	local function orderContainer(group)
+		if not psych then return self.state end
+		if group ~= nil then return resolver().get(self, group) end
+		local substate = self.state.substate
+		return substate and substate.psychName and substate or self.state
+	end
+	api.getObjectOrder = function(tag, group)
 		local sprite = psych and resolver().get(self, tag) or nil
 		if not psych then sprite = self:_object(tag) end
 		if psych and not sprite then
 			local character = ({boyfriendGroup = "boyfriend", dadGroup = "dad", gfGroup = "gf"})[tag]
 			if character and self.state[character] then sprite = self.state.stage end
 		end
-		for i, member in ipairs(self.state.members) do if member == sprite then return i - 1 end end
-		return -1
+		local container = orderContainer(group)
+		if type(container) ~= "table" then return -1 end
+		local index = table.find(container.members or container, sprite)
+		return index and index - 1 or -1
 	end
-	api.setObjectOrder = function(tag, index)
+	api.setObjectOrder = function(tag, index, group)
 		local owner = self:_owner(tag)
-		local sprite = owner:_owned(tag)
+		local owned = owner:_owned(tag, psych)
+		local sprite = owned or (psych and resolver().get(self, tag))
+		if not sprite then return false end
 		if psych then
 			if type(index) ~= "number" or index ~= index or math.abs(index) == math.huge then
 				fail("object order must be finite")
@@ -501,16 +511,23 @@ function Compat.new(state, script, psych)
 		else
 			positive(index, "object order", true)
 		end
-		-- Psych clamps the requested order instead of throwing: mods routinely pass
-		-- an index computed from members that are not in the group yet.
-		local limit = #self.state.members
-		if limit == 0 then return end
-		if not owner.added[tag] then owner.added[tag] = true end
-		if self.state:indexOf(sprite) == 0 then self.state:add(sprite); limit = #self.state.members end
-		index = math.min(math.floor(index), limit - 1)
-		if index < 0 then index = 0 end
-		if self.state:indexOf(sprite) == index + 1 then return end
-		self.state:remove(sprite); self.state:insert(index + 1, sprite)
+		local container = orderContainer(group)
+		if type(container) ~= "table" then return false end
+		local members = container.members or container
+		local previous = table.find(members, sprite)
+		local limit = #members - (previous and 1 or 0)
+		local position = math.floor(index)
+		if position < 0 and psych and not container.members then position = limit + position end
+		position = math.clamp(position, 0, limit) + 1
+		if previous == position then return end
+		if container.members then
+			if previous then container:remove(sprite) end
+			container:insert(position, sprite)
+		else
+			if previous then table.remove(members, previous) end
+			table.insert(members, position, sprite)
+		end
+		if owned and container == self.state then owner.added[tag] = true end
 	end
 	api.setObjectCamera = function(tag, camera)
 		local names = {game = "camGame", hud = "camHUD", other = "camOther", notes = "camNotes"}
@@ -684,25 +701,27 @@ function Compat.new(state, script, psych)
 			self.state:pushEvent(tostring(name), {v1, v2}, psych)
 		end
 	end
-	api.runHaxeCode = function() fail("runHaxeCode is unsupported; use native Lua engine APIs") end
-	api.runHaxeFunction = function() fail("runHaxeFunction is unsupported; use native Lua engine APIs") end
+	if not psych then
+		api.runHaxeCode = function() fail("runHaxeCode is unsupported; use native Lua engine APIs") end
+		api.runHaxeFunction = function() fail("runHaxeFunction is unsupported; use native Lua engine APIs") end
+	end
 	require("funkin.backend.scripts.compat-controls").install(self, api, psych)
 	if psych then
 		api.psychEase = function(name)
 			local key = type(name) == "string" and name:lower():match("^%s*(.-)%s*$") or ""
 			return psychEases[key] or "linear"
 		end
-		require("funkin.backend.scripts.psych.shaders").install(self, api)
-		require("funkin.backend.scripts.psych.substate").install(self, api)
-		require("funkin.backend.scripts.psych.cutscene").install(self, api)
-		require("funkin.backend.scripts.psych.text").install(self, api)
-		require("funkin.backend.scripts.psych.classes").install(self, api)
-		require("funkin.backend.scripts.psych.tweens").install(self, api)
-		require("funkin.backend.scripts.psych.extras").install(self, api)
-		self.loadHScript = require("funkin.backend.scripts.psych").install(self, api)
+		require("engine-addons.psych-runtime.modules.psych.shaders").install(self, api)
+		require("engine-addons.psych-runtime.modules.psych.substate").install(self, api)
+		require("engine-addons.psych-runtime.modules.psych.cutscene").install(self, api)
+		require("engine-addons.psych-runtime.modules.psych.text").install(self, api)
+		require("engine-addons.psych-runtime.modules.psych.classes").install(self, api)
+		require("engine-addons.psych-runtime.modules.psych.tweens").install(self, api)
+		require("engine-addons.psych-runtime.modules.psych.extras").install(self, api)
+		self.loadHScript = require("engine-addons.psych-runtime.modules.psych.init").install(self, api)
 	end
 	if psych then
-		local Reflection = require("funkin.backend.scripts.psych.reflection")
+		local Reflection = require("engine-addons.psych-runtime.modules.psych.reflection")
 		-- Psych scripts must survive an unsupported call. Psych Engine itself only
 		-- traces the Lua error and returns to the caller, so a missing property must
 		-- never reach Script:call: that path marks the callback failed and the script

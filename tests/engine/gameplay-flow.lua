@@ -79,7 +79,7 @@ check('keyboard hits, misses and pause preserve a native song and mod HUD', func
 
 	local field = state.playerNotefield
 	local note = field:addNote(Note(10, 0, 0, "Hazard", field.skin))
-	local proxy = require("funkin.backend.scripts.psych.notes").note(note, field, state)
+	local proxy = require("engine-addons.psych-runtime.modules.psych.notes").note(note, field, state)
 	proxy.ignoreNote = true
 	proxy.hitCausesMiss = true
 	proxy.missHealth = 0.4
@@ -198,7 +198,8 @@ check('Psych step callbacks catch up after a late frame without replaying a seek
 	conductor:update(20510, true)
 	game.sound.music = music
 	conductor:destroy()
-	assert(table.concat(steps, ',') == '1,2,3,4,160,164')
+	assert(#steps == 161 and steps[161] == 164)
+	for index = 1, 160 do assert(steps[index] == index) end
 end)
 
 check('Psych mod plays from its original folders with split voices and custom scripts', function()
@@ -209,14 +210,26 @@ check('Psych mod plays from its original folders with split voices and custom sc
 	assert(love.filesystem.createDirectory(data))
 	assert(love.filesystem.createDirectory(audio))
 	assert(love.filesystem.createDirectory(mod .. '/custom_events'))
+	assert(love.filesystem.createDirectory(mod .. '/stages'))
+	assert(love.filesystem.write(mod .. '/stages/compat-stage.json', [=[
+{"stageUI":"custom-pixel","boyfriend":[770,100],"opponent":[100,100],"girlfriend":[400,130],"objects":[
+{"type":"square","name":"backdrop","filters":3,"x":15,"y":20,"scale":[20,30],"scroll":[0.5,0.6],"color":"FF0000"},
+{"type":"gfGroup"},{"type":"dadGroup"},{"type":"boyfriendGroup"},
+{"type":"sprite","name":"imageLayer","image":"menus/title/logoBumpin","filters":3},
+{"type":"animatedSprite","name":"animationLayer","image":"menus/title/logoBumpin","firstAnimation":"idle","filters":3,
+"animations":[{"anim":"other","name":"logo bumpin","indices":[1],"fps":24},{"anim":"idle","name":"logo bumpin","indices":[0,1],"fps":24}]},
+{"type":"square","name":"storyOnly","filters":7,"scale":[10,10]}]}
+]=]))
 	assert(love.filesystem.write(data .. '/Compat-Playback-VERY-HARD.json', [=[
-{"song":"compat-playback","format":"psych_v1","stage":"stage","player1":"bf","player2":"dad",
+{"song":"compat-playback","format":"psych_v1","stage":"compat-stage","player1":"bf","player2":"dad",
 "gfVersion":"gf","bpm":100,"speed":1,"needsVoices":true,
 "notes":[{"mustHitSection":true,"sectionNotes":[[250,0,0,1],[500,2,0,"Pending"],[20000,2,0],[21000,0,0]]}],
 "events":[[300,[["Playback Probe","original","layout"]]]]}
 ]=]))
 	assert(love.filesystem.write(data .. '/probe.lua', [[
 function onCreate()
+	assert(getProperty('backdrop.x') == 15 and getProperty('backdrop.scale.y') == 30)
+	setProperty('backdrop.alpha', 0.5)
 	assert(getProperty('unspawnNotes.length') == 4)
 	assert(getPropertyFromGroup('unspawnNotes', 0, 'noteType') == "Alt Animation")
 	assert(getPropertyFromGroup('unspawnNotes', 1, 'noteType') == "Pending")
@@ -225,12 +238,18 @@ function onCreate()
 	setPropertyFromGroup('unspawnNotes', 1, 'ignoreNote', true)
 end
 function onCreatePost()
+	assert(type(getProperty('healthBarBG.y')) == 'number')
+	assert(getProperty('eventNotes.length') > 0)
+	assert(type(getPropertyFromGroup('eventNotes', 0, 'event')) == 'string')
+	assert(getPropertyFromClass('flixel.FlxG', 'sound.music.pitch') > 0)
 	assert(getPropertyFromClass('Conductor', 'safeZoneOffset') > 0)
 	assert(type(getPropertyFromClass('flixel.FlxG', 'camera.scroll.x')) == "number")
 	assert(getProperty('camHUD._fxShakeIntensity') == 0)
 	assert(setTextString("borderProbe", "before creation") == false)
 	makeLuaText("borderProbe", "probe", 100, 0, 0)
 	assert(setTextString("borderProbe", "after creation"))
+	assert(getProperty("borderProbe.alignment") == "center")
+	assert(setObjectCamera("not-yet-created", "hud") == false)
 	setTextAlignment("borderProbe", "CENTER")
 	assert(getProperty("borderProbe.alignment") == "center")
 	setTextAlignment("borderProbe")
@@ -239,8 +258,13 @@ function onCreatePost()
 	assert(getProperty("borderProbe.borderSize") == 4)
 	setVar("fixtureCreated", true)
 end
+function fixtureDispatch(value)
+	if value == 0 then return Function_StopLua end
+	return value + 1
+end
 function goodNoteHit(index, direction, noteType)
 	assert(index >= 0)
+	assert(type(getPropertyFromGroup('notes', index, 'rating')) == 'string')
 	assert(noteType == "Alt Animation")
 	assert(getPropertyFromGroup('notes', index, 'animSuffix') == "-alt")
 	assert(getPropertyFromGroup('notes', index, 'noteData') == direction)
@@ -248,12 +272,17 @@ function goodNoteHit(index, direction, noteType)
 end
 ]]))
 	assert(love.filesystem.write(mod .. '/custom_events/Playback Probe.lua', [[
+function fixtureDispatch(value)
+	if value == 0 then return 99 end
+end
 function onEvent(name, first, second)
 	if name ~= "Playback Probe" then return end
 	assert(getProperty('unspawnNotes.length') == 2)
 	assert(getPropertyFromGroup('unspawnNotes', 0, 'strumTime') == 20000)
+	runHaxeCode('var held = game.unspawnNotes.members[0]; function readHeld() { return held.strumTime; }')
 	setPropertyFromGroup('unspawnNotes', 0, 'mustPress', false)
 	setPropertyFromGroup('unspawnNotes', 0, 'strumTime', 3000)
+	assert(runHaxeFunction('readHeld') == 3000)
 	setPropertyFromGroup('unspawnNotes', 0, 'sustainLength', 500)
 	removeFromGroup('unspawnNotes', 1)
 	assert(getProperty('unspawnNotes.length') == 1)
@@ -274,9 +303,16 @@ end
 		game.switchState(state, true)
 		game.update(0)
 		assert(state.psychVariables.fixtureCreated)
+		assert(PlayState.SONG.skin.isPixel and state.countdown.antialiasing == false)
+		assert(state.stage.psychObjectNames.backdrop.alpha == 0.5)
+		assert(state.stage.psychObjectNames.storyOnly == nil)
+		assert(state.stage.psychObjectNames.imageLayer.texture ~= Sprite.defaultTexture)
+		assert(state.stage.psychObjectNames.animationLayer.animation.name == "idle")
+		assert(state.stage.members[1] == state.stage.psychObjectNames.backdrop)
 		local player = state.playerNotefield
-		assert(#player.chartNotes == 3)
+		assert(#player.chartNotes == 3 and player.cameras[1] == state.camHUD)
 		local opponent = state.enemyNotefield
+		assert(opponent.cameras[1] == state.camHUD)
 		assert(#opponent.chartNotes == 1 and opponent.chartNotes[1].d == 1)
 		opponent.time = 0.5
 		opponent:update(0)
@@ -307,6 +343,36 @@ end
 		probe.variables.setPropertyFromGroup('notes', index, 'sustainLength', 0)
 		assert(hold.sustainTime == 0 and not hold.sustain)
 		local api = probe.variables
+		assert(api.callOnLuas('fixtureDispatch', {41}) == api.Function_Continue)
+		assert(api.callOnScripts('fixtureDispatch', {41}, false, false) == 42)
+		assert(api.callOnLuas('fixtureDispatch', {0}, false, false) == api.Function_StopLua)
+		assert(api.callOnLuas('fixtureDispatch', {0}, true, false) == 99)
+		api.setOnLuas('sharedFixtureValue', 7, true)
+		assert(api.sharedFixtureValue == nil)
+		for _, peer in ipairs(state.scripts.scripts) do
+			if peer.path:match('/Playback Probe.lua$') then assert(peer.variables.sharedFixtureValue == 7) end
+		end
+		assert(api.callOnLuas('fixtureDispatch', {41}, false, false, {probe.path}) == api.Function_Continue)
+		assert(api.callOnLuas('fixtureDispatch', {41}, false, false, nil, {42}) == api.Function_Continue)
+		assert(type(api.getPropertyFromGroup('strumLineNotes', '0', 'x')) == 'number')
+		assert(type(api.getProperty('dad.healthColorArray')[1]) == 'number')
+		api.runHaxeCode('openfl.system.System.gc(); game.iconP1.changeIcon("face");')
+		assert(state.healthBar.iconP1.char == 'face')
+		local splash = assert(player.receptors[1]:spawnSplash())
+		local splashCount = api.getProperty('grpNoteSplashes.length')
+		assert(splashCount > 0)
+		assert(api.getPropertyFromGroup('grpNoteSplashes', splashCount - 1, 'alpha') == splash.alpha)
+		assert(api.getProperty('notes.members[' .. index .. '].noteData') == hold.direction)
+		local label = probe._psych.objects.borderProbe
+		assert(label.cameras[1] == state.camHUD and label.scrollFactor.x == 0 and label.scrollFactor.y == 0)
+		assert(api.setObjectCamera('borderProbe', 'other') and label.cameras[1] == state.camOther)
+		opponent.downscroll = true
+		api.setPropertyFromGroup('notes', index, 'y', 220)
+		assert(math.abs(api.getPropertyFromGroup('notes', index, 'y') - 220) < 1e-6)
+		api.setPropertyFromGroup('notes', index, 'scaleX', 1.4)
+		assert(hold.scale.x == 1.4)
+		api.setPropertyFromGroup('notes', index, 'column', 3)
+		assert(hold.direction == 3 and hold.data == 3 and hold.scale.x == 1.4)
 		hold.psychProperties.fixture = {{alpha = 1, nested = {0, 2}}}
 		assert(api.getPropertyFromGroup('notes', index, 'extraParams.fixture[0].alpha') == 1)
 		api.setPropertyFromGroup('notes', index, 'extraParams.fixture[0].nested[1]', 7)

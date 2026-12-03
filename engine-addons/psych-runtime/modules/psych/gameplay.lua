@@ -1,6 +1,6 @@
 local Gameplay = {}
-local Reflection = require "funkin.backend.scripts.psych.reflection"
-local Resolve = require "funkin.backend.scripts.psych.resolve"
+local Reflection = require "engine-addons.psych-runtime.modules.psych.reflection"
+local Resolve = require "engine-addons.psych-runtime.modules.psych.resolve"
 local function cameraPath(class, field)
 	if class == "flixel.FlxG" or class == "FlxG" then
 		local path = type(field) == "string" and field:match("^camera%.(.+)$")
@@ -35,6 +35,7 @@ function Gameplay.install(compat, api)
 		local parts = cameraPath(class, field)
 		if parts then return Reflection.readPath(Resolve.camera(state, "camGame"), parts) end
 		if class == "flixel.FlxG" or class == "FlxG" then
+			if field == "sound.music.pitch" then return game.sound.music and game.sound.music.pitch or 1 end
 			if field == "scaleMode.scale.x" or field == "scaleMode.scale.y" then return 1 end
 		end
 		if isGameOverClass(class) then
@@ -170,6 +171,12 @@ function Gameplay.bind(interpreter, compat, api, gameProxy)
 				getCharacter()[field] = value
 			end
 		})
+	end
+	for _, key in ipairs({"iconP1", "iconP2"}) do
+		gameProxy[key] = {changeIcon = function(_, icon)
+			local member = Resolve.root(compat, key)
+			if member then return member:changeIcon(icon) end
+		end}
 	end
 	local psychExtras = {}
 	setmetatable(gameProxy, {

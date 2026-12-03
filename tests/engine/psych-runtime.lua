@@ -87,7 +87,7 @@ end)
 check('Psych note proxies accept writes they cannot model', function()
 	-- `setPropertyFromGroup(..., "mustPress", ...)` killed onSpawnNote and
 	-- onUpdatePost before this: the proxy raised on any unmodelled write.
-	local Notes = require 'funkin.backend.scripts.psych.notes'
+	local Notes = require 'engine-addons.psych-runtime.modules.psych.notes'
 	local fakeNote = {time = 1, sustainTime = 0, type = '', skin = {psychTexture = ''}, directions = {z = 0}}
 	local proxy = Notes.note(fakeNote, 'playerField', nil)
 	local wrote = pcall(function()
@@ -103,7 +103,7 @@ end)
 check('note fields mods do arithmetic with are never nil', function()
 	-- Reading `note.speed` or `note.angle` and adding to it raised "attempt to
 	-- perform arithmetic on a nil value" inside healthy onSpawnNote handlers.
-	local Notes = require 'funkin.backend.scripts.psych.notes'
+	local Notes = require 'engine-addons.psych-runtime.modules.psych.notes'
 	local fakeNote = {time = 1, sustainTime = 0, type = '', speed = 1,
 		skin = {psychTexture = ''}, directions = {z = 0}}
 	local proxy = Notes.note(fakeNote, 'playerField', nil)
@@ -127,9 +127,12 @@ check('a skin reload never clears the note direction', function()
 	local note = setmetatable({direction = 2, skin = {}, sustainSegments = 1}, Note)
 	note.play = function() end
 	note.setDirection = function(self, value) self.direction = value end
-	note.loadSkinData = function() end
+	local loadedDirection
+	note.loadSkinData = function(_, _, _, direction) loadedDirection = direction end
 	Note.setSkin(note, {skin = 'test'})
 	assert(note.direction == 2, 'setSkin must preserve direction, got ' .. tostring(note.direction))
+	Note.setSkin(note, note.skin, 3)
+	assert(note.direction == 3 and loadedDirection == 3)
 
 	-- Even a reload that raises must not strand the note without a direction.
 	local broken = setmetatable({direction = 1, skin = {}}, Note)
@@ -212,7 +215,7 @@ check('a HUD camera a state does not own yet still answers numbers', function()
 	-- "attempt to perform arithmetic on local 'tdGameH' (a nil value)". Both the
 	-- HScript camera proxy and the reflection path now fall back to the game
 	-- camera, so a read stays numeric.
-	local Resolve = require 'funkin.backend.scripts.psych.resolve'
+	local Resolve = require 'engine-addons.psych-runtime.modules.psych.resolve'
 	local Compat = require 'funkin.backend.scripts.compat'
 	local state = Group()
 	state.camOther = Camera()
@@ -238,7 +241,7 @@ check('an unreadable property is reported once, not every frame', function()
 	state.camHUD, state.camOther = Camera(), Camera()
 	game.camera = Camera()
 	local messages = {}
-	local Reflection = require 'funkin.backend.scripts.psych.reflection'
+	local Reflection = require 'engine-addons.psych-runtime.modules.psych.reflection'
 	local saved = Reflection.warn
 	Reflection.warn = function(message) messages[#messages + 1] = message end
 	local script = Script('tests/engine/compat-fixture.lua', false, true, true)
@@ -294,7 +297,7 @@ end)
 check('the initLuaShader translator scopes bitmap too', function()
 	-- psych/shaders.lua carries its own copy of the rewrite; keeping them in sync
 	-- matters because initLuaShader is the path Psych mods use most.
-	local source = love.filesystem.read('funkin/backend/scripts/psych/shaders.lua') or ''
+	local source = love.filesystem.read('engine-addons/psych-runtime/modules/psych/shaders.lua') or ''
 	assert(source:find('psychMain%s*%(%s*Image%s+bitmap%s*%)'),
 		'initLuaShader translator does not pass bitmap into the Psych body')
 	assert(source:find('psychMain%s*%(%s*bitmap%s*%)'),

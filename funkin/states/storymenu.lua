@@ -3,7 +3,7 @@ local StoryMenuState = State:extend("StoryMenuState")
 local StoryCharacter = require "funkin.ui.storymenu.character"
 local StoryWeek = require "funkin.ui.storymenu.week"
 local Difficulties = require "funkin.backend.difficulties"
-local Psych = require "funkin.backend.modding.psych"
+local Psych = require "engine-addons.psych-runtime.modules.adapter"
 
 StoryMenuState.curDifficulty = 2
 

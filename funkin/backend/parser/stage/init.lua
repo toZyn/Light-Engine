@@ -13,6 +13,13 @@ function nativeStage.parse(data)
 	if data.opponent and not chars.dad then chars.dad = {position = data.opponent, cameraOffsets = data.camera_opponent} end
 	if data.girlfriend and not chars.gf then chars.gf = {position = data.girlfriend, cameraOffsets = data.camera_girlfriend} end
 	stage.characters = chars
+	local ui = type(data.stageUI) == "string" and data.stageUI:match("^%s*(.-)%s*$")
+	if ui and ui ~= "" then
+		stage.isPixelStage = ui == "pixel" or ui:sub(-6) == "-pixel"
+	elseif data.isPixelStage ~= nil then
+		stage.isPixelStage = data.isPixelStage == true
+	end
+	stage.psychObjects = type(data.objects) == "table" and data.objects or nil
 	stage.hideGirlfriend = data.hide_girlfriend == true
 	stage.cameraSpeed = tonumber(data.camera_speed)
 	return stage
@@ -22,7 +29,7 @@ local StageParse = {}
 
 function StageParse.get(stage)
 	local key = "data/stages/" .. stage
-	local root = require("funkin.backend.modding.psych").root()
+	local root = require("engine-addons.psych-runtime.modules.adapter").root()
 	local path = paths.getPath(key .. ".json")
 	if root and path == root .. "stages/" .. stage .. ".json" then
 		return paths.getJSON(key, {relaxedObjectSeparators = true})

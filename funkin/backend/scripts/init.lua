@@ -348,8 +348,8 @@ function Script:hasCallback(name)
 		or self.hscriptHas and self.hscriptHas(name))
 end
 
-function Script:call(func, ...)
-	if self.closed then return true end
+function Script:callResult(func, ...)
+	if self.closed then return end
 
 	local f = rawget(self.variables, func)
 	if not f and self.hscriptHas and self.hscriptHas(func) then
@@ -360,10 +360,7 @@ function Script:call(func, ...)
 		if s then
 			-- A callback that recovers stops being marked as failed.
 			if self.__failedfunc[func] then self.__failedfunc[func] = nil end
-			if err ~= nil then
-				return err
-			end
-			return true
+			return err, true
 		else
 			-- A callback must not stay dead for the rest of the song. Psych Engine
 			-- reports the Lua error and keeps honouring the script, which is why a
@@ -384,6 +381,13 @@ function Script:call(func, ...)
 		end
 	end
 	return
+end
+
+function Script:call(func, ...)
+	if self.closed then return true end
+	local result, called = self:callResult(func, ...)
+	if result ~= nil then return result end
+	if called then return true end
 end
 
 function Script:close()

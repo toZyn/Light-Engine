@@ -1,5 +1,5 @@
 local FreeplayState = State:extend("FreeplayState")
-local Psych = require "funkin.backend.modding.psych"
+local Psych = require "engine-addons.psych-runtime.modules.adapter"
 local Difficulties = require "funkin.backend.difficulties"
 FreeplayState.curDifficulty = 2
 

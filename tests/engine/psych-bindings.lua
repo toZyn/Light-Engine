@@ -9,7 +9,7 @@ package.path = root .. '/?.lua;' .. root .. '/?/init.lua;' .. package.path
 
 function love.load()
  local ok,err=xpcall(function()
-  local Bindings=require('funkin.backend.scripts.psych.bindings')
+  local Bindings=require('engine-addons.psych-runtime.modules.psych.bindings')
   local scope={}
   local bridge=Bindings.installLuaApi(scope)
   assert(type(scope.Lua_helper)=='table','Lua_helper not installed')

@@ -4,7 +4,7 @@ local CharacterParser = {}
 
 local love = require(f .. "love")
 local vslice = require(f .. "vslice")
-local psych = require(f .. "psych")
+local psych = require("engine-addons.psych-runtime.modules.character")
 local codename = require(f .. "codename")
 
 local FALLBACK_CHARS = {

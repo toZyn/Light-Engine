@@ -1,6 +1,6 @@
 ---@class PlayState:State
 local PlayState = State:extend("PlayState")
-local Psych = require "funkin.backend.modding.psych"
+local Psych = require "engine-addons.psych-runtime.modules.adapter"
 local TimeIndex = require "funkin.backend.timeindex"
 local SceneJob = require "funkin.backend.scenejob"
 local Scene = require "funkin.backend.scene"
@@ -131,7 +131,14 @@ function PlayState:preload()
   end
  end
 	if PlayState.SONG == nil then PlayState.loadSong("test") end
-	local skin = paths.getSkin(PlayState.SONG and PlayState.SONG.skin or "default")
+	local skinName = PlayState.SONG and PlayState.SONG.skin or "default"
+	if Psych.root() and (skinName == "default" or skinName == "default-pixel") then
+		local stage = Parser.getStage(PlayState.SONG.stage)
+		if stage and stage.isPixelStage ~= nil then
+			skinName = stage.isPixelStage and "default-pixel" or "default"
+		end
+	end
+	local skin = paths.getSkin(skinName)
 	PlayState.SONG.skin = skin
 
 	local function skinPath(type, name) return {type, skin:getPath(name, type)} end
@@ -151,6 +158,7 @@ function PlayState:preload()
 
 	local p1, p2 = PlayState.SONG.player1, PlayState.SONG.player2
 	if Psych.root() then
+		Psych.prepareVideos(PlayState.SONG)
 		if PlayState.SONG.needsVoices ~= false then
 			local player = p1 and Parser.getCharacter(p1)
 			local opponent = p2 and Parser.getCharacter(p2)
@@ -293,7 +301,7 @@ function PlayState:enterScene()
 	self.inCutscene = false
 	self.health, self.score, self.combo, self.misses, self.songHits = 1, 0, 0, 0, 0
 	self.ratingNeedsRecalc = false
-	require('funkin.backend.scripts.psych.globals').initializeState(self)
+	require('engine-addons.psych-runtime.modules.psych.globals').initializeState(self)
 	for _, rating in ipairs(self.ratings) do self[rating.name .. "s"] = 0 end
 	self.psychArrowSkin = PlayState.SONG.arrowSkin
 	self.psychDisableNoteRGB = PlayState.SONG.disableNoteRGB
@@ -470,7 +478,7 @@ function PlayState:enterScene()
 		end
 	end
 
-	local psychNotes = psych and require "funkin.backend.scripts.psych.notes"
+	local psychNotes = psych and require "engine-addons.psych-runtime.modules.psych.notes"
 	if psychNotes then
 		conductor.catchUpSteps = true
 		psychNotes.prepare(self, PlayState.SONG)
@@ -525,7 +533,7 @@ function PlayState:enterScene()
 		{"enemy",  self.dad,       enemyVocals,  true},
 	}
 	local chartNotes = psychNotes and psychNotes.applyPending(self) or PlayState.SONG.notes
-	local psychSkin = psych and require("funkin.backend.scripts.psych.note-skin")
+	local psychSkin = psych and require("engine-addons.psych-runtime.modules.psych.note-skin")
 	for _, nf in ipairs(config) do
 		SceneJob.checkpoint("Notes: " .. nf[1],0.7)
 		local field, notes = nf[1] .. "Notefield", chartNotes[nf[1]]
@@ -538,7 +546,7 @@ function PlayState:enterScene()
 		end
 		notefield.bot = nf[4]
 		notefield.canSpawnSplash = nf[5] or false
-		notefield.cameras = {self.camNotes}
+		notefield.cameras = {self.stage.psych and self.camHUD or self.camNotes}
 		self:add(notefield)
 		if notes then notefield:makeNotesFromChart(notes) end
 		table.insert(self.notefields, notefield)
@@ -713,7 +721,7 @@ function PlayState:enterScene()
  if self._prepareJob then
   SceneJob.checkpoint("Preparing note graphics",0.98)
   for _,field in ipairs(self.notefields) do
-   if field.is then field:prepareGraphics(self.camNotes) end
+   if field.is then field:prepareGraphics(field.cameras[1]) end
   end
  end
 	paths.finishScene()
@@ -1597,10 +1605,6 @@ function PlayState:update(dt)
 
 	self.camHUD.zoom = util.coolLerp(self.camHUD.zoom, 1, 3, dt * self.camZoomSpeed)
 	self.camNotes.zoom = self.camHUD.zoom
-	if self.stage.psych then
-		self.camNotes.visible = self.camHUD.visible
-		self.camNotes.alpha = self.camHUD.alpha
-	end
 
 	if realDt > 0 and self.startedCountdown and self.canPause ~= false and not inDialogue and controls:pressed("pause") then
 		self:tryPause()
@@ -1737,6 +1741,7 @@ function PlayState:goodNoteHit(note, time)
 	end
 	if completed then
 		note.wasGoodHit = true
+		if self.stage.psych then note.rating = rating.name end
 
 		if event.unmuteVocals then
 			local vocals = notefield.vocals
@@ -1908,7 +1913,7 @@ function PlayState:recalculateRating(rating, missed)
 		self:popUpScore(rating)
 	end
 	if self.stage and self.stage.psych then
-		require('funkin.backend.scripts.psych.rating').recalculate(self)
+		require('engine-addons.psych-runtime.modules.psych.rating').recalculate(self)
 	elseif self.scripts and self.scripts:call("onRecalculateRating") == Script.Event_Cancel then return end
 	if self.scripts and self.scripts:call("preUpdateScore", missed == true) == Script.Event_Cancel then return end
 	if self.processingNoteHits then

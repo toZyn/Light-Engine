@@ -1,7 +1,7 @@
 local Tweens = {}
 
-local Resolve = require "funkin.backend.scripts.psych.resolve"
-local Reflection = require "funkin.backend.scripts.psych.reflection"
+local Resolve = require "engine-addons.psych-runtime.modules.psych.resolve"
+local Reflection = require "engine-addons.psych-runtime.modules.psych.reflection"
 
 local function properties(values)
 	if type(values) ~= "table" then return nil end
@@ -40,10 +40,6 @@ function Tweens.install(compat, api)
 	local function warn(message, deprecated)
 		compat:psychWarn(message, deprecated)
 	end
-	local function variables()
-		state.psychVariables = state.psychVariables or {}
-		return state.psychVariables
-	end
 	local function formatted(tag)
 		return "tween_" .. tostring(tag):match("^%s*(.-)%s*$"):gsub(" ", "_"):gsub("%.", "")
 	end
@@ -53,8 +49,9 @@ function Tweens.install(compat, api)
 
 	api.startTween = function(tag, vars, values, duration, options)
 		compat:_active()
+		if tag ~= nil then compat:_cancelTween(tag) end
 		local object = Resolve.get(compat, vars)
-		if object == nil then
+		if type(object) ~= "table" and type(object) ~= "userdata" then
 			warn("startTween: Couldnt find object: " .. tostring(vars))
 			return nil
 		end
@@ -64,8 +61,6 @@ function Tweens.install(compat, api)
 			return nil
 		end
 		local settings = type(options) == "table" and options or {}
-		if tag ~= nil then compat:_cancelTween(tag) end
-		if type(tag) == "string" then variables()[tag] = true end
 		local ease = api.psychEase and api.psychEase(settings.ease) or "linear"
 		local tween
 		local hookUpdate, hookStart = settings.onUpdate, settings.onStart

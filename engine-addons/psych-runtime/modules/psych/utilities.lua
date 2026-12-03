@@ -44,23 +44,7 @@ local function random(minimum, maximum, exclude, integer)
 end
 
 function Utilities.install(compat, api)
-	api.stringStartsWith = function(value, prefix) return value:sub(1, #prefix) == prefix end
-	api.stringEndsWith = function(value, suffix) return suffix == "" or value:sub(-#suffix) == suffix end
-	api.stringSplit = function(value, delimiter)
-		local result = {}
-		if delimiter == "" then
-			for character in value:gmatch("[%z\1-\127\194-\244][\128-\191]*") do result[#result + 1] = character end
-			return result
-		end
-		local position = 1
-		while true do
-			local first, last = value:find(delimiter, position, true)
-			result[#result + 1] = value:sub(position, first and first - 1 or #value)
-			if not first then return result end
-			position = last + 1
-		end
-	end
-	api.stringTrim = function(value) return value:match("^[ \t\n\r]*(.-)[ \t\n\r]*$") end
+	require("engine-addons.psych-runtime.modules.psych.upstream-helpers").install(api)
 	api.getRandomInt = function(minimum, maximum, exclude) return random(minimum, maximum, exclude, true) end
 	api.getRandomFloat = function(minimum, maximum, exclude) return random(minimum, maximum, exclude, false) end
 	api.getRandomBool = function(chance) return random(0, 100, nil, false) < (tonumber(chance) or 50) end

@@ -1,0 +1,8 @@
+The generated upstream.lua includes source derived from
+FNF-PsychEngine 1.0.4, https://github.com/ShadowMario/FNF-PsychEngine/tree/1.0.4 .
+Psych Engine is distributed under the Apache License, Version 2.0. See
+LICENSE-Psych.txt. Light Engine stages and compiles the upstream psychlua
+sources against its own extern declarations with Haxe 4.3.7.
+
+The bundled runtime.lua includes hscript-iris 1.1.3 and Haxe standard
+library code. See modules/psych/IRIS-LICENSE.txt and HAXE-STDLIB-LICENSE.txt.

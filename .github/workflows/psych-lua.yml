@@ -13,6 +13,10 @@ on:
     paths:
       - 'tools/psych-externs/**'
       - 'tools/build_psych_lua.py'
+      - 'tools/build_psych_hscript.py'
+      - 'tools/check_psych_shim.py'
+      - 'engine-addons/psych-runtime/**'
+      - 'tools/psych-hscript/**'
       - 'tools/check_psych_surface.py'
       - 'tests/engine/psych-api-surface.lua'
       - '.github/workflows/psych-lua.yml'
@@ -21,6 +25,10 @@ on:
     paths:
       - 'tools/psych-externs/**'
       - 'tools/build_psych_lua.py'
+      - 'tools/build_psych_hscript.py'
+      - 'tools/check_psych_shim.py'
+      - 'engine-addons/psych-runtime/**'
+      - 'tools/psych-hscript/**'
       - 'tools/check_psych_surface.py'
       - 'tests/engine/psych-api-surface.lua'
 
@@ -59,6 +67,12 @@ jobs:
           echo "$HOME/haxe" >> "$GITHUB_PATH"
           "$HOME/haxe/haxe" --version
 
+      - name: Verify the shipped HScript runtime
+        run: |
+          git clone --quiet https://github.com/Crowplexus/hscript-iris.git /tmp/iris
+          git -C /tmp/iris checkout --quiet 8867c9a801a051e2bc5f9c03f06e8f88e6c574f9
+          python3 tools/build_psych_hscript.py /tmp/iris --check
+
       - name: Fetch Psych ${{ env.PSYCH_REF }} sources
         run: |
           set -euo pipefail
@@ -81,7 +95,9 @@ jobs:
           mkdir -p build
           python3 tools/build_psych_lua.py --source /tmp/psych --out build/psych-lua \
             2>&1 | tee build/psych-lua.log
-        continue-on-error: true
+
+      - name: Verify the addon ships the generated Psych layer
+        run: cmp build/psych-lua/psych-lua.lua engine-addons/psych-runtime/modules/psych/upstream.lua
 
       - name: Report the remaining surface gap
         # Logs are not always readable from automation, so the missing-symbol

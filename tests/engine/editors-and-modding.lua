@@ -646,7 +646,7 @@ end)
 check("Psych events.json envelope, stage defaultZoom, and character sing_duration parse cleanly", function()
 	local vanillaChart = require "funkin.backend.parser.chart.vanilla"
 	local stageParser = require "funkin.backend.parser.stage"
-	local psychChar = require "funkin.backend.parser.character.psych"
+	local psychChar = require "engine-addons.psych-runtime.modules.character"
 
 	-- 1. Psych events.json {"song": {"events": [...]}} + inline chart events deduplicated & merged
 	local rawChart = {

@@ -1,7 +1,7 @@
 local Aliases = {}
 local AnimationController = loxreq "animation"
 local Animation = loxreq "animation.instance"
-local Hud = require "funkin.backend.scripts.psych.hud"
+local Hud = require "engine-addons.psych-runtime.modules.psych.hud"
 
 local function readOnly(get)
 	return {get = get}
@@ -43,7 +43,35 @@ Aliases.playstate = {
 	timeBarBG = readOnly(function(state) return Hud.timeBar(state, "timeBarBG") end),
 	mustHitNoteGroup = readOnly(function(state) return state.playerNotefield end),
 	opponentNoteGroup = readOnly(function(state) return state.enemyNotefield end),
-	eventNotes = readOnly(function(state) return state.events end),
+	healthBarBG = readOnly(function(state)
+		local bar = state.healthBar
+		if not bar or not bar.bg then return end
+		return setmetatable({}, {
+			__index = function(_, key)
+				if key == "x" or key == "y" then return bar[key] + bar.bg[key] end
+				return bar.bg[key]
+			end,
+			__newindex = function(_, key, value)
+				bar.bg[key] = (key == "x" or key == "y") and value - bar[key] or value
+			end,
+		})
+	end),
+	eventNotes = readOnly(function(state)
+		return setmetatable({}, {__index = function(_, key)
+			local events = state.events or {}
+			if key == "length" then return #events end
+			local event = events[key]
+			if event then
+				local values = type(event.v) == "table" and event.v
+				return {
+					event = event.e, strumTime = event.t,
+					value1 = values and values[1] or "",
+					value2 = values and values[2] or "",
+				}
+			end
+		end})
+	end),
+	camZoomingDecay = {field = "camZoomSpeed"},
 	generatedMusic = {field = "psychGeneratedMusic"},
 	updateTime = {field = "psychUpdateTime"},
 	canPause = {field = "canPause"},
@@ -112,6 +140,10 @@ Aliases.character = {
 	curCharacter = {get = function(character) return character.char end,
 		set = function(character, value) character.char = value end},
 	healthIcon = {field = "icon"},
+	healthColorArray = readOnly(function(character)
+		local r, g, b = Color.get(Color.fromString(character.iconColor or "#FF0000"))
+		return {math.floor(r * 255 + 0.5), math.floor(g * 255 + 0.5), math.floor(b * 255 + 0.5)}
+	end),
 	cameraPosition = {field = "cameraPosition"},
 	animOffsets = {field = "animOffsets"},
 	animationsArray = {field = "animationsTable"},

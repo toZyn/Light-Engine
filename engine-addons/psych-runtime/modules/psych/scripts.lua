@@ -44,6 +44,57 @@ function Scripts.install(compat, api)
 		target:close()
 		return true
 	end
+	local function peers()
+		local handler = compat.state.scripts
+		return handler and handler.scripts or {}
+	end
+
+	local function selected(target, hscript, ignoreSelf, exclusions)
+		return not target.closed and target._psych and (target.hscriptCall ~= nil) == hscript
+			and (not ignoreSelf or target ~= script) and not table.find(exclusions, target.path)
+	end
+
+	local function dispatch(hscript, callback, args, ignoreStops, ignoreSelf, excludeScripts, excludeValues)
+		compat:_active()
+		local continue = "##PSYCHLUA_FUNCTIONCONTINUE"
+		local stop = hscript and "##PSYCHLUA_FUNCTIONSTOPHSCRIPT" or "##PSYCHLUA_FUNCTIONSTOPLUA"
+		local excluded = excludeValues or {continue}
+		local result = continue
+		local exclusions = excludeScripts or {}
+		for _, target in ipairs(peers()) do
+			if selected(target, hscript, ignoreSelf ~= false, exclusions) then
+				local value = target:callResult(callback, unpack(args or {}))
+				if value ~= nil and not table.find(excluded, value)
+					and (not hscript or value ~= continue) then
+					result = value
+					if not ignoreStops and (value == stop or value == "##PSYCHLUA_FUNCTIONSTOPALL") then break end
+				end
+			end
+		end
+		return result
+	end
+	api.callOnLuas = function(...) return dispatch(false, ...) end
+	api.callOnHScript = function(...) return dispatch(true, ...) end
+	api.callOnScripts = function(callback, args, ignoreStops, ignoreSelf, excludeScripts, excludeValues)
+		local result = dispatch(false, callback, args, ignoreStops, ignoreSelf, excludeScripts, excludeValues)
+		local excluded = excludeValues or {"##PSYCHLUA_FUNCTIONCONTINUE"}
+		if table.find(excluded, result) then
+			return dispatch(true, callback, args, ignoreStops, ignoreSelf, excludeScripts, excludeValues)
+		end
+		return result
+	end
+
+	local function setOn(hscript, key, value, ignoreSelf, excludeScripts)
+		compat:_active()
+		local exclusions = excludeScripts or {}
+		for _, target in ipairs(peers()) do
+			if selected(target, hscript, ignoreSelf, exclusions) then target:set(key, value) end
+		end
+	end
+	api.setOnLuas = function(...) setOn(false, ...) end
+	api.setOnHScript = function(...) setOn(true, ...) end
+	api.setOnScripts = function(...) setOn(false, ...); setOn(true, ...) end
+
 	api.addLuaScript = function(name) return add(name, "lua") end
 	api.addHScript = function(name) return add(name, "hx") end
 	api.removeLuaScript = function(name) return remove(name, "lua") end

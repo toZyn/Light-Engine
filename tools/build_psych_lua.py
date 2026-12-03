@@ -12,7 +12,7 @@ Why this beats a hand-written port:
     edge cases cannot drift;
   - when Psych changes, recompile instead of re-reading a diff.
 
-Proven in this repository already: `funkin/backend/scripts/psych/runtime.lua` is
+Proven in this repository already: `engine-addons/psych-runtime/modules/psych/runtime.lua` is
 Haxe 4.3.7 output (Iris) running on LuaJIT, produced by
 `tools/build_psych_hscript.py`.
 
@@ -132,15 +132,15 @@ def build(haxe: str, work: Path, target: Path) -> tuple[bool, str]:
     command = [
         haxe,
         "-cp", str(ROOT / "tools" / "psych-externs"),
-        "-cp", str(work),
+        "-cp", ".",
         "-D", "lua_vanilla",
         "-D", "lua-jit",
         *[arg for d in PSYCH_DEFINES for arg in ("-D", d)],
         "-dce", "full",
         "-main", "PsychBridge",
-        "-lua", str(target),
+        "-lua", str(target.resolve()),
     ]
-    result = subprocess.run(command, text=True, capture_output=True)
+    result = subprocess.run(command, cwd=work, text=True, capture_output=True)
     output = (result.stdout + result.stderr).strip()
     return result.returncode == 0, output
 
@@ -215,6 +215,9 @@ def run(args) -> int:
         annotate(f"compile failed ({len(first)} errors)", first[0] if first else output)
         return 1
 
+    generated = target.read_text(encoding="utf-8")
+    target.write_text("\n".join(line.rstrip() for line in generated.splitlines()) + "\n",
+                      encoding="utf-8", newline="\n")
     try:
         shown = target.resolve().relative_to(ROOT)
     except ValueError:

@@ -1,4 +1,4 @@
-local Psych = require "funkin.backend.modding.psych"
+local Psych = require "engine-addons.psych-runtime.modules.adapter"
 local Difficulties = {}
 local indexCache = {}
 local cacheOwner

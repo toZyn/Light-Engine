@@ -1,6 +1,6 @@
 local Notes = {}
-local Reflection = require "funkin.backend.scripts.psych.reflection"
-local PsychSkin = require "funkin.backend.scripts.psych.note-skin"
+local Reflection = require "engine-addons.psych-runtime.modules.psych.reflection"
+local PsychSkin = require "engine-addons.psych-runtime.modules.psych.note-skin"
 local TimeIndex = require "funkin.backend.timeindex"
 local receptorFields = {x = true, y = true, angle = true, alpha = true, visible = true, direction = true}
 local noteFields = {
@@ -21,7 +21,7 @@ local editable = {
 	ignoreNote = true, noAnimation = true, alpha = true, visible = true, gfNote = true,
 	hitHealth = true, missHealth = true, hitCausesMiss = true, noMissAnimation = true,
 	speed = true, offsetX = true, offsetY = true, scaleX = true, scaleY = true,
-	animSuffix = true, angle = true, column = true, -- column writes through to noteData, like Psych
+	animSuffix = true, angle = true,
 }
 -- Psych leaves these at 0/false on a fresh note; returning nil here is what broke
 -- mods that immediately use the value in arithmetic.
@@ -51,16 +51,31 @@ function Notes.note(note, playerField, state)
 	note.psychProperties = extra
 	local function basePosition(key)
 		local field = note.parent
-		local receptor = field and field.receptors[note.direction + 1]
-		if not receptor then return 0 end
-		if key == "x" then return field.x + receptor.x - field.__offsetX end
-		local distance = Note.toPos(note.time - field.time + field.offsetTime, field.speed * note.speed)
-		return field.y + receptor.y + (field.downscroll and -distance or distance)
+		local lane = field and field.lanes[note.direction + 1]
+		if not lane then return 0, 1 end
+		local receptor = lane.receptor
+		local scale = field.groupScale[key] * lane.scale[key]
+		if key == "y" and field.downscroll then scale = -scale end
+		local origin = field.groupOrigin[key]
+		local offset = field[key] + lane[key]
+		if key == "x" then offset = offset - field.__offsetX end
+		offset = origin + (offset - origin) * field.groupScale[key]
+		local position = receptor[key] + receptor.noteOffsets[key]
+		if key == "y" then
+			position = position + Note.toPos(note.time - field.time + field.offsetTime, field.speed * lane.speed * note.speed)
+		end
+		return offset + position * scale, scale
 	end
 	local proxy
 	proxy = setmetatable({}, {
 		__index = function(_, key)
-			if key == "x" or key == "y" then return basePosition(key) + note[key] end
+			if key == "x" or key == "y" then
+				local position, scale = basePosition(key)
+				return position + note[key] * scale
+			end
+			if note.scale and (key == "scaleX" or key == "scaleY") then return note.scale[key:sub(-1):lower()] end
+			if key == "scale" then return note.scale end
+			if key == "offsetX" or key == "offsetY" then return note[key] or 0 end
 			if key == "noteSplashDisabled" then return note.psychSplashDisabled == true end
 			if key == "texture" then return note.skin.psychTexture or (state and state.psychArrowSkin) or "" end
 			if key == "strumTime" then return note.time * 1000 end
@@ -83,14 +98,23 @@ function Notes.note(note, playerField, state)
 		end,
 		__newindex = function(_, key, value)
 			if key == "x" or key == "y" then
-				if type(value) == "number" then note[key] = value - basePosition(key) end
+				local position, scale = basePosition(key)
+				if type(value) == "number" and scale ~= 0 then note[key] = (value - position) / scale end
 				return
 			end
-			if key == "noteData" and type(value) == "number" and value >= 0 and value % 1 == 0 then
-				if note.direction ~= value % 4 then
-					note.direction = value % 4
-					note:setSkin(note.skin)
-				end
+			if note.scale and (key == "scaleX" or key == "scaleY") then
+				if type(value) == "number" then note.scale[key:sub(-1):lower()] = value end
+				return
+			end
+			if key == "noteData" or key == "column" then
+				if type(value) ~= "number" or value < 0 or value % 1 ~= 0 then return end
+				local direction = value % 4
+				if direction == note.direction then return end
+				local x, y, alpha = note.x, note.y, note.alpha
+				local sx, sy, sz = note.scale.x, note.scale.y, note.scale.z
+				note:setSkin(note.skin, direction)
+				note.x, note.y, note.alpha = x, y, alpha
+				note.scale:set(sx, sy, sz)
 				return
 			end
 			if key == "sustainLength" then
@@ -173,6 +197,8 @@ end
 
 function Notes.prepare(state, chart)
 	state.psychChartNotes = chart.notes
+	state.psychNoteEntries = setmetatable({}, {__mode = "kv"})
+	state.psychPendingNotes = nil
 end
 
 local function pendingNotes(state)
@@ -190,7 +216,10 @@ local function pendingNotes(state)
 	local function collect(queue, first, mustPress, field)
 		for index = first, #queue do
 			local note = queue[index]
-			entries[#entries + 1] = {t = note.t, note = note, mustPress = mustPress, field = field, index = index}
+			local entry = state.psychNoteEntries[note] or {t = note.t, note = note}
+			entry.mustPress, entry.field, entry.index = mustPress, field, index
+			state.psychNoteEntries[note] = entry
+			entries[#entries + 1] = entry
 		end
 	end
 	collect(enemyQueue or chart.enemy or {}, enemyIndex or 1, false, enemyQueue and enemy)
@@ -264,8 +293,13 @@ local function updatePending(state, entry, note, mustPress)
 	else
 		table.delete(state.psychPendingNotes.entries, entry)
 	end
-	if note then entry.note, entry.t, entry.mustPress = note, note.t, mustPress
-	else entry.removed = true end
+	state.psychNoteEntries[entry.note] = nil
+	if note then
+		entry.note, entry.t, entry.mustPress = note, note.t, mustPress
+		state.psychNoteEntries[note] = entry
+	else
+		entry.removed = true
+	end
 end
 
 local function pendingMember(state, entry)
@@ -338,8 +372,23 @@ function Notes.install(compat, api)
 		return group == "notes" and "activeNotes" or "lanes"
 	end
 
+	local function splash(position)
+		local count = 0
+		for _, side in ipairs({"enemyNotefield", "playerNotefield"}) do
+			local field = state[side]
+			for _, receptor in ipairs(field and field.receptors or {}) do
+				local members = receptor.splashes.members
+				if position and position <= count + #members then return members[position - count] end
+				count = count + #members
+			end
+		end
+		if not position then return count end
+	end
+
 	local function member(group, index)
-		if type(index) ~= "number" or index < 0 or index % 1 ~= 0 then return end
+		index = tonumber(index)
+		if not index or index < 0 or index % 1 ~= 0 then return end
+		if group == "grpNoteSplashes" then return splash(index + 1) end
 		if group == "unspawnNotes" then return pendingMember(state, pendingNotes(state)[index + 1]) end
 		local first, second = fields(group)
 		local size = count(first, kind(group))
@@ -350,7 +399,7 @@ function Notes.install(compat, api)
 		if note then return Notes.note(note, state.playerNotefield, state) end
 	end
 
-	local groups = {unspawnNotes = true, notes = true, strumLineNotes = true, playerStrums = true, opponentStrums = true}
+	local groups = {grpNoteSplashes = true, unspawnNotes = true, notes = true, strumLineNotes = true, playerStrums = true, opponentStrums = true}
 	local get, set = api.getPropertyFromGroup, api.setPropertyFromGroup
 	api.getPropertyFromGroup = function(group, index, property)
 		if not groups[group] then return get(group, index, property) end
@@ -377,7 +426,8 @@ function Notes.install(compat, api)
 	local removeFromGroup = api.removeFromGroup
 	api.removeFromGroup = function(group, index, ...)
 		if group ~= "notes" and group ~= "unspawnNotes" then return removeFromGroup(group, index, ...) end
-		if type(index) ~= "number" or index < 0 or index % 1 ~= 0 then return end
+		index = tonumber(index)
+		if not index or index < 0 or index % 1 ~= 0 then return end
 		if group == "unspawnNotes" then
 			local entry = pendingNotes(state)[index + 1]
 			if entry then updatePending(state, entry) end
@@ -390,8 +440,12 @@ function Notes.install(compat, api)
 	end
 	local getProperty = api.getProperty
 	api.getProperty = function(path)
-		local group = type(path) == "string" and path:match("^([%w_]+)%.length$")
+		if type(path) ~= "string" then return getProperty(path) end
+		local name, index, field = path:match("^([%w_]+)%.members%[(%d+)%]%.(.+)$")
+		if groups[name] then return api.getPropertyFromGroup(name, tonumber(index), field) end
+		local group = path:match("^([%w_]+)%.length$")
 		if not groups[group] then return getProperty(path) end
+		if group == "grpNoteSplashes" then return splash() end
 		if group == "unspawnNotes" then
 			local player, enemy = state.playerNotefield, state.enemyNotefield
 			if not player or not enemy then return #pendingNotes(state) end

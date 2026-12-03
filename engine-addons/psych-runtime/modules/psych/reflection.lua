@@ -2,7 +2,7 @@ local Reflection = {}
 
 local Aliases
 local function aliases()
-	if Aliases == nil then Aliases = require "funkin.backend.scripts.psych.aliases" end
+	if Aliases == nil then Aliases = require "engine-addons.psych-runtime.modules.psych.aliases" end
 	return Aliases
 end
 

@@ -1,5 +1,5 @@
 local Queries = {}
-local Resolve = require "funkin.backend.scripts.psych.resolve"
+local Resolve = require "engine-addons.psych-runtime.modules.psych.resolve"
 
 local function resolve(compat, path)
 	local object = Resolve.get(compat, path)

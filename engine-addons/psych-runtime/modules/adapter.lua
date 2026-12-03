@@ -42,7 +42,7 @@ local function detect(root)
 end
 
 function Psych.root()
-	if not (ClientPrefs and ClientPrefs.data.engineCompatibility and Mods and Mods.currentMod) then return end
+	if not (Mods and Mods.currentMod) then return end
 	local root = Mods.root .. "/" .. Mods.currentMod .. "/"
 	if detected[root] == nil then detected[root] = detect(root) end
 	if detected[root] then return root end
@@ -91,10 +91,29 @@ local function loadHScript(path, script)
 	return function() script.hscriptCall, script.hscriptHas = script._psych.loadHScript(source) end
 end
 
+function Psych.prepareVideos(chart)
+	local root = Psych.root()
+	if not root or not love.filesystem.getInfo(root .. "videos", "directory") then return end
+	local referenced = {}
+	for _, event in ipairs(chart.events or {}) do
+		if event.psych and type(event.v) == "table" then
+			for _, value in pairs(event.v) do
+				if type(value) == "string" and value:match("^[%w_%-]+$") then referenced[value] = true end
+			end
+		end
+	end
+	for _, file in ipairs(love.filesystem.getDirectoryItems(root .. "videos")) do
+		local name = file:match("^(.+)%.mp4$")
+		if referenced[name] and not love.filesystem.getInfo(paths.getPath("videos/" .. name .. ".ogv"), "file") then
+			require("engine-addons.psych-runtime.modules.video-convert").prepare(root .. "videos/" .. file)
+		end
+	end
+end
+
 function Psych.loadScripts(state, handler, song, chart)
 	local root = Psych.root()
 	if not root then return end
-	local globals = require 'funkin.backend.scripts.psych.globals'
+	local globals = require 'engine-addons.psych-runtime.modules.psych.globals'
 	globals.prepare(state, chart)
 	state.psychLoadedSongPath = song
 	local _, chartPath = Psych.chart(song, PlayState.songDifficulty)
