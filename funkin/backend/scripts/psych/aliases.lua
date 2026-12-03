@@ -43,7 +43,34 @@ Aliases.playstate = {
 	timeBarBG = readOnly(function(state) return Hud.timeBar(state, "timeBarBG") end),
 	mustHitNoteGroup = readOnly(function(state) return state.playerNotefield end),
 	opponentNoteGroup = readOnly(function(state) return state.enemyNotefield end),
-	eventNotes = readOnly(function(state) return state.events end),
+	healthBarBG = readOnly(function(state)
+		local bar = state.healthBar
+		if not bar or not bar.bg then return end
+		return setmetatable({}, {
+			__index = function(_, key)
+				if key == "x" or key == "y" then return bar[key] + bar.bg[key] end
+				return bar.bg[key]
+			end,
+			__newindex = function(_, key, value)
+				bar.bg[key] = (key == "x" or key == "y") and value - bar[key] or value
+			end,
+		})
+	end),
+	eventNotes = readOnly(function(state)
+		return setmetatable({}, {__index = function(_, key)
+			local events = state.events or {}
+			if key == "length" then return #events end
+			local event = events[key]
+			if event then
+				return {
+					event = event.e, strumTime = event.t,
+					value1 = event.v and event.v[1] or "",
+					value2 = event.v and event.v[2] or "",
+				}
+			end
+		end})
+	end),
+	camZoomingDecay = {field = "camZoomSpeed"},
 	generatedMusic = {field = "psychGeneratedMusic"},
 	updateTime = {field = "psychUpdateTime"},
 	canPause = {field = "canPause"},

@@ -35,6 +35,7 @@ function Gameplay.install(compat, api)
 		local parts = cameraPath(class, field)
 		if parts then return Reflection.readPath(Resolve.camera(state, "camGame"), parts) end
 		if class == "flixel.FlxG" or class == "FlxG" then
+			if field == "sound.music.pitch" then return game.sound.music and game.sound.music.pitch or 1 end
 			if field == "scaleMode.scale.x" or field == "scaleMode.scale.y" then return 1 end
 		end
 		if isGameOverClass(class) then

@@ -1740,6 +1740,7 @@ function PlayState:goodNoteHit(note, time)
 	end
 	if completed then
 		note.wasGoodHit = true
+		if self.stage.psych then note.rating = rating.name end
 
 		if event.unmuteVocals then
 			local vocals = notefield.vocals
