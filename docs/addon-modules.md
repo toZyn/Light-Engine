@@ -12,7 +12,7 @@ function create()
 end
 ```
 
-Copy `examples/library-addon` into the engine's addon content directory as `library-addon`, enable it in the Addons menu, and copy `examples/addon-consumer-mod` into the mod content directory. The consumer combines imported timing and scene utilities with [the opt-in scene controls](modding-compatibility.md). The library imports without creating text, cameras, timers, listeners, or global scripts; its functions perform work only when called.
+Copy `examples/library-addon` into the engine's addon content directory as `library-addon`, enable it in the Addons menu, and copy `examples/addon-consumer-mod` into the mod content directory. The consumer combines imported timing and scene utilities. The library imports without creating text, cameras, timers, listeners, or global scripts; its functions perform work only when called.
 
 ## Layout and lookup
 
@@ -108,3 +108,16 @@ end
 ## Verification
 
 `tests/engine/addon-modules.lua` uses real addon directories, registry reload and native Script execution. It covers active/disabled IDs, spaced and Unicode names, scoped caches, collisions, nested/init imports, false/nil exports, cyclic and failed-import retry, original error traces, invalid paths, closed imports, safe optional failures/false exports, dependency diagnostics without module execution, fresh usage snapshots and the complete consumer scene with and without its library. It passed with official Linux LÖVE 11.5. The API uses LÖVE virtual paths and avoids platform-specific separators; execution on physical Windows and Android remains unverified.
+
+## Mod format detectors
+
+An addon can declare a module in its `meta.json` with `"modDetector": "detector"`.
+Put the module at `modules/detector.lua`. Define `detectModFormat(root)` in the
+module script. It receives the mod's virtual directory and returns a one-line
+label when it recognizes the layout. Return nil for other layouts.
+
+The Mods menu checks enabled addons in their configured order and displays the
+first matching label. Results refresh after reloading content, enabling or
+disabling an addon, or changing addon order. Detection runs in the normal
+script environment. It describes a mod's format without changing its loaders
+or gameplay.

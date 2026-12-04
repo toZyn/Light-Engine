@@ -56,12 +56,6 @@ local function limitindex(name, blocklist)
 			end
 			return _G[name][k]
 		end,
-		-- Psych Engine scripts legitimately extend the standard libraries:
-		-- `table.new`, `math.clamp`, `os.time` shims and classic getfenv-based
-		-- module loaders are all common. Blocking writes made those scripts die
-		-- with "table new indexing not allowed" before they ever ran mod code.
-		-- Writes are forwarded to the real library instead. A few names stay
-		-- protected because overwriting them would break the engine itself.
 		__newindex = function(_, k, v)
 			if PROTECTED[name] and PROTECTED[name][k] then
 				deny(name .. "." .. tostring(k) .. " is reserved")( )
@@ -84,12 +78,6 @@ local blockset = {
 	rawequal = true, newproxy = true,
 }
 
--- LÖVE builds LuaJIT with LUAJIT_ENABLE_LUA52COMPAT, so the 5.1
--- getfenv/setfenv globals are absent. Psych mods still rely on the classic module
--- pattern (`getfenv(1)`, `setfenv(1, mod)`), and with these names in the blocklist
--- the sandbox answered with a denial function instead. Real implementations follow
--- `modules` below: they only inspect or replace a chunk environment, and a script
--- cannot escape the sandbox because it supplies whatever table it swaps in.
 local modules = {
 	debug = noindex("debug"),
 	package = noindex("package"),
@@ -185,19 +173,6 @@ local mtenv = {
 
 function Script.addToEnv(k, v) modules[k] = modules[k] or v end
 
-function Script:isolateLibraries()
-	for _, name in ipairs({"math", "table", "coroutine", "os", "string"}) do
-		-- Each Psych Lua state has its own standard libraries. Keep extensions
-		-- local while retaining the sandbox's restricted functions.
-		self:set(name, setmetatable({}, {__index = modules[name]}))
-	end
-end
-
--- Explicit opt-in; native scripts retain their existing callback semantics.
-function Script.createCompatibility(state, script)
-	return require("funkin.backend.scripts.compat").new(state, script)
-end
-
 Script.messages = Signal()
 Script.Event_Continue = 1
 Script.Event_Cancel = 2
@@ -276,20 +251,10 @@ function Script:new(path, notFoundMsg, noLink, fullPath, configure, loader)
 	end
 end
 
-local hscriptGlobals = {
-	bpm = true, curBpm = true, crochet = true, stepCrochet = true, songLength = true,
-	curStep = true, curBeat = true, curDecStep = true, curDecBeat = true, curMeasure = true,
-	curSection = true, mustHitSection = true, altAnim = true, gfSection = true,
-	startedCountdown = true, score = true, misses = true, hits = true, combo = true,
-	playbackRate = true, botPlay = true, inGameOver = true
-}
-
 function Script:set(var, value)
 	if self.closed then return end
 	rawset(self.variables, var, value)
-	if self.hscriptBind and (hscriptGlobals[var] or type(var) == "string" and var:match("^default%a+Strum[XY]%d$")) then
-		self.hscriptBind(var, value)
-	end
+
 end
 
 function Script:linkObject(link)
@@ -344,32 +309,22 @@ function Script:linkObject(link)
 end
 
 function Script:hasCallback(name)
-	return not self.closed and (type(rawget(self.variables, name)) == "function"
-		or self.hscriptHas and self.hscriptHas(name))
+	return not self.closed and type(rawget(self.variables, name)) == "function"
 end
 
-function Script:call(func, ...)
-	if self.closed then return true end
+function Script:callResult(func, ...)
+	if self.closed then return end
 
 	local f = rawget(self.variables, func)
-	if not f and self.hscriptHas and self.hscriptHas(func) then
-		f = function(...) return self.hscriptCall(func, ...) end
-	end
+
 	if f and type(f) == "function" then
 		local s, err = xpcall(f, captureError, ...)
 		if s then
 			-- A callback that recovers stops being marked as failed.
 			if self.__failedfunc[func] then self.__failedfunc[func] = nil end
-			if err ~= nil then
-				return err
-			end
-			return true
+			return err, true
 		else
-			-- A callback must not stay dead for the rest of the song. Psych Engine
-			-- reports the Lua error and keeps honouring the script, which is why a
-			-- Psych mod that throws once can still finish the stage. Permanently
-			-- disabling the callback turned one bad frame into a silently
-			-- unscripted song: no camera work, no events, no cleanup.
+			-- Retry on the next frame so a transient error does not disable cleanup.
 			local failures = (self.__failcount[func] or 0) + 1
 			self.__failcount[func] = failures
 			self.__failedfunc[func] = true
@@ -386,6 +341,13 @@ function Script:call(func, ...)
 	return
 end
 
+function Script:call(func, ...)
+	if self.closed then return true end
+	local result, called = self:callResult(func, ...)
+	if result ~= nil then return result end
+	if called then return true end
+end
+
 function Script:close()
 	local vars = self.variables
 	if self._unlink then self._unlink(); self._unlink = nil end
@@ -396,8 +358,6 @@ function Script:close()
 	if self.chunk then setfenv(self.chunk, closedEnv) end
 	self.variables = nil
 	self.chunk = nil
-	self.hscriptCall, self.hscriptHas, self.hscriptBind = nil, nil, nil
-	self.psychRegistry, self.psychLoadScript = nil, nil
 	self.__failedfunc = {}
 
 	if not self.closed then

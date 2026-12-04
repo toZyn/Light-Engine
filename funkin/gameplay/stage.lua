@@ -1,7 +1,5 @@
 local SceneJob = require "funkin.backend.scenejob"
-local Psych = require "funkin.backend.modding.psych"
 local Stage = Group:extend("Stage")
-
 function Stage:new(name)
 	Stage.super.new(self)
 	self.name = name
@@ -9,10 +7,7 @@ function Stage:new(name)
 
 	local path, noScript, noData = "stages/" .. name
 	local scriptPath = paths.getPath("data/" .. path .. ".lua")
-	local psychRoot = Psych.root()
-	local psychLua = psychRoot and psychRoot .. path .. ".lua"
-	-- Psych.loadScripts registers this file with the Psych API.
-	if scriptPath ~= psychLua and paths.exists(scriptPath, "file") then
+	if paths.exists(scriptPath, "file") then
 		self.script = Script("data/" .. path, nil, true)
 		self.script:linkObject(self)
 		self.script:set("SCRIPT_PATH", path .. "/")
@@ -23,8 +18,7 @@ function Stage:new(name)
 			paths.async.loadBatch(list)
 		end
 	else
-		noScript = not psychRoot or not (scriptPath == psychLua
-			or paths.exists(psychRoot .. path .. ".hx", "file"))
+		noScript = true
 	end
 
 	self.data = Parser.getStage(self.name)
@@ -47,9 +41,7 @@ end
 
 function Stage:load()
 	local data = self.data or Parser.getDummyStage()
-	self.psych = Psych.root() ~= nil
-	self.camZoom, self.camSpeed, self.camZoomSpeed = data.cameraZoom or 0.4, self.psych and data.cameraSpeed or 1, 1
-	if self.psych then self.cameraBounds = false end
+	self.camZoom, self.camSpeed, self.camZoomSpeed = data.cameraZoom or 0.4, 1, 1
 
 	self.boyfriendPos = Point(770, 100)
 	self.gfPos = Point(400, 130)
@@ -63,12 +55,7 @@ function Stage:load()
 		local c = char == "bf" and "boyfriend" or char
 		if data.position then self[c .. "Pos"]:set(unpack(data.position)) end
 		if data.cameraOffsets then
-			if self.psych then
-				local camera = self[c .. "Cam"]
-				camera:set(camera.x + (data.cameraOffsets[1] or 0), camera.y + (data.cameraOffsets[2] or 0))
-			else
-				self[c .. "Cam"]:set(unpack(data.cameraOffsets))
-			end
+			self[c .. "Cam"]:set(unpack(data.cameraOffsets))
 		end
 	end
 
@@ -89,16 +76,12 @@ function Stage:load()
 	for n, props in pairs(characters) do
 		local key, name, player, z, scroll = unpack(props)
 		local char, pos = PlayState.SONG[key], self[name .. "Pos"]
-		if char and char ~= "" and not (self.psych and n == "gf" and data.hideGirlfriend) then
+		if char and char ~= "" then
 			SceneJob.checkpoint("Character: " .. char,0.4)
 			self[name] = Character(pos.x, pos.y, char, player)
 			local character = self[name]
 			character.scrollFactor:set(scroll or 1, scroll or 1)
 			character.zIndex = data.characters[n] and data.characters[n].zIndex or z
-			if self.psych then
-				character.zIndex = n == "dad" and 200 or n == "bf" and 300 or 100
-				if n == "gf" then character.scrollFactor:set(0.95, 0.95) end
-			end
 			local scale = data.characters[n] and data.characters[n].scale or 1
 			character.scale:mul(scale)
 			self:add(character)
@@ -125,13 +108,7 @@ function Stage:load()
    character._sceneBasePosition={character.x-pos.x,character.y-pos.y}
 		end
 	end
-	if self.psych and self.dad and self.dad.char:startsWith("gf") then
-		self.dad:setPosition(self.gfPos.x + self.dad._sceneBasePosition[1],
-			self.gfPos.y + self.dad._sceneBasePosition[2])
-		self.dad.scrollFactor:set(0.95, 0.95)
-		self.dad.danceSpeed = 2
-		if self.gf then self.gf.visible = false end
-	elseif self.gf and self.dad and self.dad.char:startsWith("gf") then
+	if self.gf and self.dad and self.dad.char:startsWith("gf") then
 		self.gf.visible = false
 		self.dad:setPosition(self.gf.x, self.gf.y)
 	end

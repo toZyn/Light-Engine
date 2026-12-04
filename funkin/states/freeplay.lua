@@ -1,5 +1,4 @@
 local FreeplayState = State:extend("FreeplayState")
-local Psych = require "funkin.backend.modding.psych"
 local Difficulties = require "funkin.backend.difficulties"
 FreeplayState.curDifficulty = 2
 
@@ -77,10 +76,9 @@ function FreeplayState:enter()
 end
 
 function FreeplayState:openSong(song)
+	local diff = song.diffs[FreeplayState.curDifficulty] or "normal"
 	PlayState.storyMode = false
 	PlayState.META = song.meta
-	PlayState.psychDifficultyList = song.meta.psychDifficultyList or {'Easy','Normal','Hard'}
-	local diff = song.diffs[FreeplayState.curDifficulty] or "normal"
 	if game.keys.pressed.SHIFT then
 		local ok, err = PlayState.loadSong(song.songName, diff)
 		if not ok then
@@ -221,7 +219,6 @@ function FreeplayState:loadSongs()
 				meta.difficulties = weekDiffs
 			end
 		end
-		meta.psychDifficultyList = weekDiffs or {'Easy','Normal','Hard'}
 		table.insert(data, meta)
 	end
 
@@ -283,11 +280,9 @@ function FreeplayState:loadSongs()
 	if Mods.currentMod then
 		local modSongsDir = paths.getMods('songs')
 		if paths.exists(modSongsDir, 'directory') then
-			local psych = Psych.root()
 			for _, folder in ipairs(love.filesystem.getDirectoryItems(modSongsDir)) do
 				local songDir = modSongsDir .. '/' .. folder
-				if paths.exists(songDir, 'directory') and not seenSongs[paths.formatToSongPath(folder)]
-					and (not psych or #Difficulties.forSong(folder) > 0) then
+				if paths.exists(songDir, 'directory') and not seenSongs[paths.formatToSongPath(folder)] then
 					if paths.exists(songDir .. '/charts', 'directory')
 						or paths.exists(songDir .. '/Inst.ogg', 'file')
 						or paths.exists(songDir .. '/Inst.wav', 'file')

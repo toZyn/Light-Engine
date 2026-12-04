@@ -63,8 +63,6 @@ zipalign -P 16 -f 4 unsigned.apk aligned.apk
 # Firma aligned.apk con apksigner y verifica la firma del APK resultante.
 ```
 
-Este puente no ejecuta Haxe ni convierte automáticamente cualquier mod de Psych Engine. Las funciones soportadas y sus límites están documentados; se mantienen los callbacks nativos.
-
 ## Correcciones de advanced.2
 
 Se restaura la pantalla de error original; los informes se guardan en segundo plano. Una escritura fallida ya no anuncia un archivo inexistente. El guardado de partidas devuelve errores de E/S sin provocar una excepción por intentar usar un archivo que no se pudo abrir. Los datos permanecen en memoria si no se pueden persistir; esta corrección no concede permisos ni garantiza que se pueda guardar en un almacenamiento bloqueado. El formato de partidas hex-JSON no cambia.

@@ -108,7 +108,7 @@ function Parser.getChart(name, diff, opts)
 		return chartCache[cacheKey]
 	end
 
-	local okChart, data, path, chartFilePath, psychLayout = xpcall(function()
+	local okChart, data, path, chartFilePath = xpcall(function()
 		return chart.get(name, diff)
 	end, debug.traceback)
 	if not okChart then
@@ -118,7 +118,7 @@ function Parser.getChart(name, diff, opts)
 	end
 
 	if data then
-		local parser = chart.getParser(data, psychLayout)
+		local parser = chart.getParser(data)
 
 		local okMeta, meta, metaFilePath = xpcall(function()
 			return resolveSongMetaData(name, diff)
@@ -139,7 +139,7 @@ function Parser.getChart(name, diff, opts)
 		end
 
 		local okParse, parsedOrErr = xpcall(function()
-			return parser.parse(data, events, meta, diff, {consume = true, psychLayout = psychLayout})
+			return parser.parse(data, events, meta, diff, {consume = true})
 		end, debug.traceback)
 		if not okParse then
 			local firstLine, trace = tostring(parsedOrErr):match("^([^\n]+)\n?(.*)")

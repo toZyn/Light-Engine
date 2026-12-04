@@ -112,7 +112,6 @@ function Character:new(x, y, char, isPlayer, deferScript)
 	self.flipX = data.flip_x == true
 	self.antialiasing = ClientPrefs.data.antialiasing and data.antialiasing ~= false
 	self.voiceSuffix = data.voice_suffix or char
-	self.psychVocalsFile = data.psychVocalsFile
 
 	local atlasAdded = {}
 	if data.animations and #data.animations > 0 then
@@ -302,9 +301,6 @@ function Character:dance(force)
 	if not result then return end
 
 	local animToPlay = self.idleAnims[self.idleIndex]
-	if animToPlay and self.psychIdleSuffix then
-		animToPlay = animToPlay .. self.psychIdleSuffix
-	end
 	if animToPlay and self.anim:has(animToPlay) then
 		self:playAnim(animToPlay, force)
 		self.idleIndex = (self.idleIndex % #self.idleAnims) + 1

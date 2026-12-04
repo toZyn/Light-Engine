@@ -3,7 +3,6 @@ local StoryMenuState = State:extend("StoryMenuState")
 local StoryCharacter = require "funkin.ui.storymenu.character"
 local StoryWeek = require "funkin.ui.storymenu.week"
 local Difficulties = require "funkin.backend.difficulties"
-local Psych = require "funkin.backend.modding.psych"
 
 StoryMenuState.curDifficulty = 2
 
@@ -241,8 +240,6 @@ function StoryMenuState:selectWeek()
 		local toState = LoadState(PlayState.deferred(true, songTable, diff))
 		PlayState.storyWeek = leWeek.name
 		PlayState.storyWeekFile = leWeek.file
-		PlayState.psychWeekIndex = self.weekList.curSelected - 1
-		PlayState.psychDifficultyList = leWeek.difficulties or {'Easy','Normal','Hard'}
 
 		if not self.selectedWeek then
 			util.playSfx(paths.getSound('confirmMenu'))
@@ -389,9 +386,7 @@ local function normalizeWeekData(data, week)
 	data.name = data.name or data.storyName or data.weekName or week
 	data.sprite = data.sprite or data.itemFile or week
 	data.characters = data.characters or data.weekCharacters or data.chars or {"", "bf", "gf"}
-	if Psych.root() and data.locked == nil then
-		data.locked = Psych.weekLocked(data)
-	elseif data.locked == nil and data.startUnlocked ~= nil then
+	if data.locked == nil and data.startUnlocked ~= nil then
 		data.locked = not data.startUnlocked
 	end
 	if data.locked and data.hiddenUntilUnlocked then return nil end

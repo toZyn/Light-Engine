@@ -12,26 +12,23 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-STANDALONE = {'extension-examples', 'chart-timing', 'core-utilities', 'audio', 'compat', 'compat-controls', 'psych-bindings', 'diagnostics', 'async', 'timer-lifecycle', 'menu-audio', 'script-errors', 'logger-startup', 'addon-assets', 'addon-modules', 'display', 'recoverable-errors'}
-DEFAULT = ['psych-global-initialization', 'menu-asset-fallbacks', 'psych-input-utilities', 'menu-regressions', 'dense-gameplay', 'loading-ingestion', 'dense-charts', 'loading-regressions', 'scene-loading', 'loading-performance', 'difficulty-hud', 'extension-examples', 'chart-timing', 'core-utilities', 'syntax', 'luajit-stdlib', 'psych-runtime', 'property-setters', 'render-lifecycle', 'gameplay-flow', 'slow-frame', 'audio', 'menu-audio', 'timer-lifecycle', 'compat', 'compat-controls', 'psych-bindings', 'diagnostics', 'error-screen', 'save-storage', 'script-errors', 'logger-startup', 'addon-assets', 'addon-modules', 'async', 'display', 'recoverable-errors', 'editors-and-modding', 'recorder-and-fixes']
+STANDALONE = {'extension-examples', 'chart-timing', 'core-utilities', 'audio', 'diagnostics', 'async', 'timer-lifecycle', 'menu-audio', 'script-errors', 'logger-startup', 'addon-assets', 'addon-modules', 'display', 'recoverable-errors'}
+DEFAULT = ['menu-asset-fallbacks', 'menu-regressions', 'dense-gameplay', 'loading-ingestion', 'dense-charts', 'loading-regressions', 'scene-loading', 'loading-performance', 'difficulty-hud', 'extension-examples', 'chart-timing', 'core-utilities', 'syntax', 'luajit-stdlib', 'property-setters', 'render-lifecycle', 'gameplay-flow', 'slow-frame', 'audio', 'menu-audio', 'timer-lifecycle', 'diagnostics', 'error-screen', 'save-storage', 'script-errors', 'logger-startup', 'addon-assets', 'addon-modules', 'async', 'display', 'recoverable-errors', 'editors-and-modding', 'recorder-and-fixes']
 SUCCESS = {
     'extension-examples': r'EXTENSION EXAMPLES PASSED:',
     'chart-timing': r'CHART TIMING: \d+ passed, 0 failed',
     'core-utilities': r'CORE UTILITIES: \d+ passed, 0 failed',
     'audio': r'AUDIO TESTS: \d+ passed, 0 failed',
     'timer-lifecycle': r'TIMER/TWEEN TESTS: \d+ passed, 0 failed',
-    'compat': r'COMPAT PASS:', 'diagnostics': r'DIAGNOSTICS PASSED:',
+    'diagnostics': r'DIAGNOSTICS PASSED:',
     'async': r'ASYNC PASSED:', 'menu-audio': r'MENU AUDIO PASS:',
     'script-errors': r'SCRIPT DIAGNOSTICS PASS:',
     'logger-startup': r'LOGGER STARTUP PASSED:',
     'addon-assets': r'ADDON ASSETS PASS(?:ED)?:',
     'addon-modules': r'ADDON MODULES PASS(?:ED)?:',
-    'compat-controls': r'COMPAT CONTROLS PASS:',
-    'psych-bindings': r'PSYCH BINDINGS PASSED:',
     'display': r'DISPLAY PASSED:',
     'recoverable-errors': r'RECOVERABLE ERRORS PASSED:',
     'luajit-stdlib': r'LUAJIT STDLIB PASS:',
-    'psych-runtime': r'RESULT 12 passed / 0 failed',
 }
 BOOT = '''dofile(%s)
 local originalLoad=love.load

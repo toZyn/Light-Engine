@@ -111,7 +111,6 @@ end
 function Notefield:makeNotesFromChart(notes)
 	self:flushRemovedNotes()
 	self.chartNotes = notes
-	self.psychOwnedQueue, self.psychQueueNeedsSort = nil, nil
 	self.chartIndex = 1
 	self.lastSpawnTime = -math.huge
 	TimeIndex.sort(self.chartNotes)
@@ -139,11 +138,6 @@ function Notefield:seekTo(timeSec)
 	self.chartIndex = 1
 	self.lastSpawnTime = -math.huge
 	if self.chartNotes then
-		if self.psychQueueNeedsSort then
-			TimeIndex.sort(self.chartNotes)
-			self.psychQueueNeedsSort = nil
-			if self.state then self.state.psychPendingNotes = nil end
-		end
 		self.chartIndex = TimeIndex.lowerBound(self.chartNotes, targetMs - 5)
 	end
 	if self.activeNotes then
@@ -177,7 +171,7 @@ function Notefield:getNotes(time, direction, sustainLoop, outBuffer)
 	for _, note in ipairs(notes) do
 		noteTime = note.time
 		if not self.removedNotes[note] and not note.tooLate
-			and (not note.ignoreNote or (note.psychIgnoreNote and not sustainLoop))
+			and not note.ignoreNote
 			and (direction == nil or note.direction == direction)
 			and (note.lastPress
 				or (sustainLoop and noteTime <= time)
@@ -362,15 +356,7 @@ function Notefield:update(dt)
 				note.parent = self
 				note.gf = chartNote.gf
 				note.animSuffix = chartNote.animSuffix
-				if note.animSuffix ~= nil or chartNote.psychProperties then
-					local psychNotes = require "funkin.backend.scripts.psych.notes"
-					local player = self.state and self.state.playerNotefield
-					if note.animSuffix ~= nil then psychNotes.applyType(note, chartNote.k, self == player) end
-					if chartNote.psychProperties then
-						local proxy = psychNotes.note(note, player, self.state)
-						for key, value in pairs(chartNote.psychProperties) do proxy[key] = value end
-					end
-				end
+
 
 				table.insert(self.activeNotes, note)
 				self.chartIndex = self.chartIndex + 1
@@ -396,7 +382,7 @@ function Notefield:update(dt)
 	local notes, count, write = self.activeNotes, #self.activeNotes, 1
 	for read = 1, count do
 		local note = notes[read]
-		local ignored = note.psychIgnoreNote and note.ignoreNote
+		local ignored = note.ignoreNote
 			and note.time + (note.sustainTime or 0) + Note.safeZoneOffset <= timeNow
 		local consumed = ignored or note.tooLate or (note.wasGoodHit and (not note.sustain or note.wasGoodSustainHit))
 		-- A note with no direction would abort the whole update pass and with it
@@ -534,7 +520,7 @@ function Notefield:__prepareLane(direction, lane, time, candidates)
 		return
 	end
 
-	local repy = receptor.y
+	local repy = receptor.y + receptor.noteOffsets.y
 	local offset = -drawSize / 2 - repy + drawSizeOffset
 	local farEdge = drawSize / 2 - repy + drawSizeOffset
 
@@ -542,8 +528,9 @@ function Notefield:__prepareLane(direction, lane, time, candidates)
 		local note = notes[noteI]
 		if not self.removedNotes[note] and note.direction == direction then
 			local noteSpeed = (note.speed or 1) * speed
-			local head = Note.toPos(note.time - time, noteSpeed)
-			local tail = Note.toPos(note.time + (note.sustainTime or 0) - time, noteSpeed)
+			local displacement = note.y + (note.offsetY or 0)
+			local head = Note.toPos(note.time - time, noteSpeed) + displacement
+			local tail = Note.toPos(note.time + (note.sustainTime or 0) - time, noteSpeed) + displacement
 			if math.max(head, tail) >= offset and math.min(head, tail) <= farEdge then
 				renderedNotesI[note] = true
 				local prevlane = note.group

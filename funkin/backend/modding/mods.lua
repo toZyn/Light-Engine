@@ -18,8 +18,14 @@ function Mods.getBanner(name) return ModdingUtil.getBanner(Mods.root, name) end
 function Mods.getIcon(name) return ModdingUtil.getIcon(Mods.root, name) end
 function Mods.getMetadata(name) return ModdingUtil.getMeta(Mods.root, name) end
 
+function Mods.getFormat(name)
+	if Addons and table.find(Mods.all, name) then
+		return Addons.describeMod(Mods.root .. "/" .. name)
+	end
+end
+
 function Mods.reload()
-	require("funkin.backend.modding.psych").clearDetection()
+	if Addons then Addons.invalidateModFormats() end
 	table.clear(Mods.all)
 	if not paths.exists(Mods.root, "directory") then return end
 

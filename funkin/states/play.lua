@@ -1,6 +1,5 @@
 ---@class PlayState:State
 local PlayState = State:extend("PlayState")
-local Psych = require "funkin.backend.modding.psych"
 local TimeIndex = require "funkin.backend.timeindex"
 local SceneJob = require "funkin.backend.scenejob"
 local Scene = require "funkin.backend.scene"
@@ -51,7 +50,6 @@ end
 function PlayState.loadSong(song, diff)
 	diff = diff or PlayState.defaultDifficulty
 	PlayState.songDifficulty = diff
-	PlayState.psychLoadedSongName = song
 
 	local chart, err = Parser.getChart(song, diff, {strict = true})
 	if not chart then
@@ -131,7 +129,8 @@ function PlayState:preload()
   end
  end
 	if PlayState.SONG == nil then PlayState.loadSong("test") end
-	local skin = paths.getSkin(PlayState.SONG and PlayState.SONG.skin or "default")
+	local skinName = PlayState.SONG and PlayState.SONG.skin or "default"
+	local skin = paths.getSkin(skinName)
 	PlayState.SONG.skin = skin
 
 	local function skinPath(type, name) return {type, skin:getPath(name, type)} end
@@ -150,17 +149,8 @@ function PlayState:preload()
 	end
 
 	local p1, p2 = PlayState.SONG.player1, PlayState.SONG.player2
-	if Psych.root() then
-		if PlayState.SONG.needsVoices ~= false then
-			local player = p1 and Parser.getCharacter(p1)
-			local opponent = p2 and Parser.getCharacter(p2)
-			Psych.vocals(song, player and player.psychVocalsFile, opponent and opponent.psychVocalsFile,
-				function(name, suffix) return async.getVoices(name, suffix, nil, true) end)
-		end
-	else
-		getVocals(p1 or "Player", "Player")
-		getVocals(p2 or "Opponent", "Opponent", true)
-	end
+	getVocals(p1 or "Player", "Player")
+	getVocals(p2 or "Opponent", "Opponent", true)
 	if not async.getInst(song, diff, nil, true) then
 		async.getInst(song)
 	end
@@ -293,10 +283,7 @@ function PlayState:enterScene()
 	self.inCutscene = false
 	self.health, self.score, self.combo, self.misses, self.songHits = 1, 0, 0, 0, 0
 	self.ratingNeedsRecalc = false
-	require('funkin.backend.scripts.psych.globals').initializeState(self)
 	for _, rating in ipairs(self.ratings) do self[rating.name .. "s"] = 0 end
-	self.psychArrowSkin = PlayState.SONG.arrowSkin
-	self.psychDisableNoteRGB = PlayState.SONG.disableNoteRGB
 	self.lastCountdownBeats = nil
 
 	self.isDead = false
@@ -322,7 +309,6 @@ function PlayState:enterScene()
 
 	self.scripts = ScriptsHandler()
 	self.scripts:loadDirectory("data/scripts", "data/scripts/" .. songName, "songs/" .. songName)
-	Psych.loadScripts(self, self.scripts, songName, PlayState.SONG)
 	conductor.onTimeChange:add(function()
 		self.scripts:set("bpm", conductor.bpm)
 		self.scripts:set("crotchet", conductor.crotchet)
@@ -405,13 +391,8 @@ function PlayState:enterScene()
 		end
 	end
 
-	local psych = Psych.root()
-	if psych then
-		self.stage = self.stage or Stage(PlayState.SONG.stage)
-		self:add(self.stage)
-	end
 	SceneJob.checkpoint("Song scripts",0.15)
-	if not psych then self.scripts:call("create") end
+	self.scripts:call("create")
 
 	if not self.stage then
 		self.stage = Stage(PlayState.SONG.stage)
@@ -419,13 +400,9 @@ function PlayState:enterScene()
 
 	SceneJob.checkpoint("Building stage",0.25)
 	self.stage:load()
-	if not psych then self:add(self.stage) end
+	self:add(self.stage)
 	if self.stage.script then self.scripts:add(self.stage.script) end
-	if psych then
-		self:insert(self:indexOf(self.stage) + 1, self.stage.foreground)
-	else
-		self:add(self.stage.foreground)
-	end
+	self:add(self.stage.foreground)
 
 	self.boyfriend, self.dad, self.gf =
 		self.stage.boyfriend, self.stage.dad, self.stage.gf
@@ -455,32 +432,6 @@ function PlayState:enterScene()
 	else
 		self.camFollow = Point()
 		self.camFollow.tweening = false
-		if psych then
-			local x, y = self.stage.gfCam.x, self.stage.gfCam.y
-			if self.gf then
-				local gx, gy
-				if self.gf:getFrameWidth() and self.gf:getFrameHeight() then
-					gx, gy = self.gf:getGraphicMidpoint()
-				else
-					gx, gy = self.gf:getMidpoint()
-				end
-				x, y = x + gx + self.gf.cameraPosition.x, y + gy + self.gf.cameraPosition.y
-			end
-			self.camFollow:set(x, y)
-		end
-	end
-
-	local psychNotes = psych and require "funkin.backend.scripts.psych.notes"
-	if psychNotes then
-		conductor.catchUpSteps = true
-		psychNotes.prepare(self, PlayState.SONG)
-		self.psychSections = PlayState.SONG.sections
-		self.scripts:call("create")
-		local changed
-		for _, event in ipairs(self.events) do
-			if event.psych and self.scripts:preparePsychEvent(event) then changed = true end
-		end
-		if changed then TimeIndex.sort(self.events) end
 	end
 
 	local volume = ClientPrefs.data.vocalVolume / 100
@@ -503,19 +454,10 @@ function PlayState:enterScene()
 	end
 
 	local playerVocals, enemyVocals
-	if psych then
-		if PlayState.SONG.needsVoices ~= false then
-			local player, opponent = Psych.vocals(songName,
-				self.boyfriend and self.boyfriend.psychVocalsFile, self.dad and self.dad.psychVocalsFile)
-			playerVocals = loadVocals(player)
-			enemyVocals = loadVocals(opponent)
-		end
-	else
-		local p1 = self.boyfriend and self.boyfriend.voiceSuffix or PlayState.SONG.player1
-		local p2 = self.dad and self.dad.voiceSuffix or PlayState.SONG.player2
-		playerVocals = loadVocals(getVocals(p1 or "Player", "Player", true))
-		enemyVocals = loadVocals(getVocals(p2 or "Opponent", "Opponent")) or playerVocals
-	end
+	local p1 = self.boyfriend and self.boyfriend.voiceSuffix or PlayState.SONG.player1
+	local p2 = self.dad and self.dad.voiceSuffix or PlayState.SONG.player2
+	playerVocals = loadVocals(getVocals(p1 or "Player", "Player", true))
+	enemyVocals = loadVocals(getVocals(p2 or "Opponent", "Opponent")) or playerVocals
 
 	-- {field name, char, vocals, botplay, splash}
 	self.notefields = {}
@@ -524,18 +466,12 @@ function PlayState:enterScene()
 		{"player", self.boyfriend, playerVocals, ClientPrefs.data.botplayMode, true},
 		{"enemy",  self.dad,       enemyVocals,  true},
 	}
-	local chartNotes = psychNotes and psychNotes.applyPending(self) or PlayState.SONG.notes
-	local psychSkin = psych and require("funkin.backend.scripts.psych.note-skin")
+	local chartNotes = PlayState.SONG.notes
 	for _, nf in ipairs(config) do
 		SceneJob.checkpoint("Notes: " .. nf[1],0.7)
 		local field, notes = nf[1] .. "Notefield", chartNotes[nf[1]]
 		self[field] = Notefield(0, y, keys, skin, nf[2], nf[3], speed)
 		local notefield = self[field]
-		if psychSkin and (self.psychArrowSkin or self.psychDisableNoteRGB or psychSkin.postfix() ~= "") then
-			local variant = psychSkin.resolve(self, notefield.skin, self.psychArrowSkin) or notefield.skin
-			if self.psychDisableNoteRGB then variant = psychSkin.withoutRgb(self, variant) end
-			if variant ~= notefield.skin then notefield:setSkin({data = variant}) end
-		end
 		notefield.bot = nf[4]
 		notefield.canSpawnSplash = nf[5] or false
 		notefield.cameras = {self.camNotes}
@@ -713,7 +649,7 @@ function PlayState:enterScene()
  if self._prepareJob then
   SceneJob.checkpoint("Preparing note graphics",0.98)
   for _,field in ipairs(self.notefields) do
-   if field.is then field:prepareGraphics(self.camNotes) end
+   if field.is then field:prepareGraphics(field.cameras[1]) end
   end
  end
 	paths.finishScene()
@@ -927,7 +863,6 @@ function PlayState:getRating(a, b)
 end
 
 function PlayState:hasActiveDialogue()
-	if self.psychCutscene then return true end
 	if not self.members or not DialogueBox then return false end
 	for _, m in ipairs(self.members) do
 		if m and not m._closed and m.exists ~= false and m.is and m:is(DialogueBox) then
@@ -1065,9 +1000,8 @@ function PlayState:getCameraPosition(char)
 	if not char then char = self.dad end
 	local camX, camY = char:getMidpoint()
 	if char == self.gf then
-		local sign = self.stage.psych and 1 or -1
-		camX, camY = camX + sign * char.cameraPosition.x + self.stage.gfCam.x,
-			camY + sign * char.cameraPosition.y + self.stage.gfCam.y
+		camX, camY = camX - char.cameraPosition.x + self.stage.gfCam.x,
+			camY - char.cameraPosition.y + self.stage.gfCam.y
 	elseif char.isPlayer then
 		camX, camY = camX - char.cameraPosition.x + self.stage.boyfriendCam.x,
 			camY + char.cameraPosition.y + self.stage.boyfriendCam.y
@@ -1079,7 +1013,6 @@ function PlayState:getCameraPosition(char)
 end
 
 function PlayState:cameraMovement(ox, oy, easing, time)
-	if self.psychForcedCamera then return false end
 	local event = self.scripts:event("onCameraMove", Events.CameraMove(self.camTarget))
 	if event.cancelled then return false end
 	local camX, camY = (ox or 0) + event.offset.x, (oy or 0) + event.offset.y
@@ -1107,18 +1040,6 @@ function PlayState:cameraMovement(ox, oy, easing, time)
 	end
 end
 
-function PlayState:updatePsychSection(step)
-	local sections = self.psychSections
-	if not sections or step < 0 then return end
-	local previous = self.psychSectionIndex
-	local index = previous or 1
-	while sections[index + 1] and sections[index + 1].step <= step do index = index + 1 end
-	while index > 1 and sections[index].step > step do index = index - 1 end
-	if index == previous then return end
-	self.psychSectionIndex = index
-	self.scripts:call("section")
-end
-
 function PlayState:step(s)
 	if self.skipConductor then return end
 
@@ -1126,7 +1047,6 @@ function PlayState:step(s)
 		self:resyncSong()
 	end
 
-	self:updatePsychSection(s)
 	self.scripts:set("curStep", s)
 	self.scripts:call("step", s)
 	self.scripts:call("postStep", s)
@@ -1155,11 +1075,7 @@ function PlayState:beat(b)
 
 	if --[[ClientPrefs.data.zoomCamera and]] game.camera.zoom < 1.35 and
 		self.zoomRate > 0 and self.conductor.currentBeat % self.zoomRate == 0 then
-		if self.stage.psych then
-			game.camera.zoom = game.camera.zoom + (self.camZoomIntensity - 1)
-		else
-			self.camZoomMult = self.camZoomIntensity
-		end
+		self.camZoomMult = self.camZoomIntensity
 		self.camHUD.zoom = 1 + self.hudZoomIntensity
 	end
 
@@ -1185,15 +1101,7 @@ end
 
 function PlayState:executeEvent(event)
 	local oldTarget = self.camTarget
-	if event.psych and event.e == "Camera Follow Pos" and self.camFollow then
-		local values = event.v or {}
-		local x, y = tonumber(values[1]), tonumber(values[2])
-		self.psychForcedCamera = false
-		if x ~= nil or y ~= nil then
-			self:cameraMovement(x or 0, y or 0)
-			self.psychForcedCamera = true
-		end
-	elseif self.eventScripts[event.e] and not (event.psych and event.e == "Camera Flash") then
+	if self.eventScripts[event.e] then
 		self.eventScripts[event.e]:call("event", event)
 	end
 	self.scripts:call("onEvent", event)
@@ -1204,7 +1112,7 @@ function PlayState:executeEvent(event)
 	end
 end
 
-function PlayState:pushEvent(name, params, psych)
+function PlayState:pushEvent(name, params)
 	if params == nil then
 		Logger.log("error", "pushEvent: argument 2 must be the event parameter(s).")
 		return
@@ -1219,7 +1127,7 @@ function PlayState:pushEvent(name, params, psych)
 		end
 	end
 
-	self:executeEvent({e = name, v = params, psych = psych, t = PlayState.conductor and PlayState.conductor.time or 0})
+	self:executeEvent({e = name, v = params, t = PlayState.conductor and PlayState.conductor.time or 0})
 end
 
 function PlayState:swapCharacter(slot, newCharName)
@@ -1230,7 +1138,6 @@ function PlayState:swapCharacter(slot, newCharName)
 
 	local characterKey = isBF and "boyfriend" or isGF and "gf" or "dad"
 	local oldChar = self[characterKey]
-	if self.stage.psych and isGF and not oldChar then return nil end
 	if oldChar and (oldChar.char == newCharName or oldChar.curCharacter == newCharName) then return oldChar end
 
 	local cacheKey=Scene.slot(slot)..':'..newCharName
@@ -1244,25 +1151,12 @@ function PlayState:swapCharacter(slot, newCharName)
  if newChar._sceneBaseCameraPosition then newChar.cameraPosition:set(unpack(newChar._sceneBaseCameraPosition)) end
  if newChar._deferredScript then newChar:activateScript() end
  if oldChar then newChar.zIndex=oldChar.zIndex end
-	local positionKey = characterKey
-	if self.stage.psych and not isBF and not isGF then
-		if newCharName:startsWith("gf") then
-			positionKey = "gf"
-			newChar.scrollFactor:set(0.95, 0.95)
-			newChar.danceSpeed = 2
-			if self.gf then self.gf.visible = false end
-		elseif oldChar and oldChar.char:startsWith("gf") and self.gf then
-			self.gf.visible = true
-		end
-	end
-	local posPoint = self.stage[positionKey .. "Pos"]
-	if self.stage.psych and isGF then newChar.scrollFactor:set(0.95, 0.95) end
-	if self.stage.psych and oldChar then newChar.alpha = oldChar.alpha end
+	local posPoint = self.stage[characterKey .. "Pos"]
 	local camPoint = isBF and self.stage.boyfriendCam or (isGF and self.stage.gfCam or self.stage.dadCam)
 	if posPoint then
 		newChar:setPosition(newChar.x + posPoint.x, newChar.y + posPoint.y)
 	end
-	if camPoint and newChar.cameraPosition and not self.stage.psych then
+	if camPoint and newChar.cameraPosition then
 		newChar.cameraPosition.x = newChar.cameraPosition.x + camPoint.x
 		newChar.cameraPosition.y = newChar.cameraPosition.y + camPoint.y
 	end
@@ -1457,13 +1351,11 @@ function PlayState:update(dt)
 			self:playSong(startSec)
 			if self.doCountdownAtBeats and startSec == 0 then self.scripts:call("countdownTick", 4) end
 			PlayState.conductor.time = self.startPos
-			self:updatePsychSection(self.conductor:getTimeInSteps(self.startPos))
 			self.scripts:call("songStart")
 		else
 			local noFocus, events = true, self.events
 			local idx = self.eventIndex or 1
-			local curMusicMs = self.stage.psych and self.startingSong and PlayState.conductor.time
-				or game.sound.music.time * 1000
+			local curMusicMs = game.sound.music.time * 1000
 			while events[idx] do
 				local e = events[idx]
 				if e.t <= curMusicMs then
@@ -1475,7 +1367,7 @@ function PlayState:update(dt)
 				end
 			end
 			self.eventIndex = idx
-			if noFocus and not self.psychForcedCamera and self.camTarget and game.camera.followLerp then
+			if noFocus and self.camTarget and game.camera.followLerp then
 				self:cameraMovement(self:getCameraPosition(self.camTarget))
 			end
 		end
@@ -1586,21 +1478,11 @@ function PlayState:update(dt)
 		self.ratingNeedsRecalc = false
 	end
 
-	if self.stage.psych then
-		if not self.startingSong then
-			game.camera.zoom = util.coolLerp(game.camera.zoom, self.camZoom, 3.125, dt * self.camZoomSpeed)
-		end
-	else
-		self.camZoomMult = util.coolLerp(self.camZoomMult, 1, 3, dt * self.camZoomSpeed)
-		game.camera.zoom = self.camZoom * self.camZoomMult
-	end
+	self.camZoomMult = util.coolLerp(self.camZoomMult, 1, 3, dt * self.camZoomSpeed)
+	game.camera.zoom = self.camZoom * self.camZoomMult
 
 	self.camHUD.zoom = util.coolLerp(self.camHUD.zoom, 1, 3, dt * self.camZoomSpeed)
 	self.camNotes.zoom = self.camHUD.zoom
-	if self.stage.psych then
-		self.camNotes.visible = self.camHUD.visible
-		self.camNotes.alpha = self.camHUD.alpha
-	end
 
 	if realDt > 0 and self.startedCountdown and self.canPause ~= false and not inDialogue and controls:pressed("pause") then
 		self:tryPause()
@@ -1730,9 +1612,8 @@ function PlayState:goodNoteHit(note, time)
 	if completed and note.hitCausesMiss and notefield == self.playerNotefield then
 		note.wasGoodHit = true
 		self:miss(note)
-		if not self.stage.psych then notefield:removeNote(note) end
+		notefield:removeNote(note)
 		self.scripts:call("postGoodNoteHit", note, rating, true)
-		if self.stage.psych then notefield:removeNote(note) end
 		return
 	end
 	if completed then
@@ -1759,7 +1640,7 @@ function PlayState:goodNoteHit(note, time)
 		end
 
 		if not isSustain then
-			if not self.stage.psych then notefield:removeNote(note) end
+			notefield:removeNote(note)
 		elseif rating.mod < 0.5 then
 			note:ghost()
 		end
@@ -1769,7 +1650,7 @@ function PlayState:goodNoteHit(note, time)
 			if not event.strumGlowCancelled and not note.strumGlowCancelled then
 				receptor:play("confirm", true)
 				if not note.sustain then receptor.holdTime = notefield.bot and 0.15 or 0.25 end
-				if ClientPrefs.data.noteSplash and notefield.canSpawnSplash and rating.splash and not note.psychSplashDisabled
+				if ClientPrefs.data.noteSplash and notefield.canSpawnSplash and rating.splash
 					and (not self.processingNoteHits or receptor.lastSplashTick ~= self.lastTick) then
 					receptor.lastSplashTick = self.lastTick
 					receptor:spawnSplash()
@@ -1782,37 +1663,25 @@ function PlayState:goodNoteHit(note, time)
 
 		if self.playerNotefield == notefield then
 			self.health = math.clamp(self.health + (note.hitHealth or 0.023), 0, 2)
-			if not (self.stage.psych and self.cpuControlled) then
-				self.score = self.score + rating.score
-			end
+			self.score = self.score + rating.score
 			if rating.resetCombo and self.gf then
 				local drop = self.gf:getDropAnim(self.combo)
 				if drop then self.gf:playAnim(drop, true, nil, true) end
 			end
 
-			if self.stage.psych then self.combo = math.min(self.combo + 1, 9999)
-			else self.combo = (rating.resetCombo and math.min(self.combo, 0) - 1 or math.max(self.combo, 0) + 1) end
+			self.combo = (rating.resetCombo and math.min(self.combo, 0) - 1 or math.max(self.combo, 0) + 1)
 
 			if self.gf and self.gf:hasAnim("combo" .. self.combo) then
 				self.gf:playAnim("combo" .. self.combo, false, nil, true)
 				self.gf.lastHit = notefield.time * 1000
 			end
 
-			if self.stage.psych then
-				self.totalNotesHit = self.totalNotesHit + rating.mod
-				if not self.cpuControlled and not note.ratingDisabled then
-					self.songHits = self.songHits + 1
-					self.totalPlayed = self.totalPlayed + 1
-				end
-			else self.songHits = self.songHits + 1 end
+			self.songHits = self.songHits + 1
 			if self.information then
 				self.information:hit(rating.mod, time - note.time, notefield.bot)
 				self.information.peakCombo = math.max(self.information.peakCombo, self.combo)
 			end
-			if self.stage.psych and (self.cpuControlled or note.ratingDisabled) then
-				if not note.ratingDisabled then self[rating.name .. 's'] = self[rating.name .. 's'] + 1 end
-				self:popUpScore(rating.name)
-			else self:recalculateRating(rating.name) end
+			self:recalculateRating(rating.name)
 
 			local hitSoundVolume = ClientPrefs.data.hitSound
 			if hitSoundVolume > 0 then
@@ -1826,7 +1695,6 @@ function PlayState:goodNoteHit(note, time)
 	end
 
 	self.scripts:call("postGoodNoteHit", note, rating, completed)
-	if completed and self.stage.psych and not isSustain then notefield:removeNote(note) end
 end
 
 function PlayState:goodSustainHit(note, time, fullyHeldSustain)
@@ -1881,16 +1749,14 @@ function PlayState:miss(note, dir)
 
 		if notefield == self.playerNotefield then
 			self.health = math.clamp(self.health - (ghostMiss and 0.04 or note.missHealth or 0.0475), 0, 2)
-			self.score = self.score - (self.stage.psych and 10 or 100)
-			if not (self.stage.psych and self.endingSong) then self.misses = self.misses + 1 end
-			if self.stage.psych then self.combo = 0 end
-			if self.stage.psych then self.totalPlayed = self.totalPlayed + 1 end
+			self.score = self.score - 100
+			self.misses = self.misses + 1
 			if not ghostMiss then
 				if self.gf and not event.cancelledSadGF then
 					local drop = self.gf:getDropAnim(self.combo)
 					if drop then self.gf:playAnim(drop, true, nil, true) end
 				end
-				if not self.stage.psych then self.combo = math.min(self.combo, 0) - 1 end
+				self.combo = math.min(self.combo, 0) - 1
 				self:popUpScore()
 			end
 			self:recalculateRating(nil, true)
@@ -1907,9 +1773,7 @@ function PlayState:recalculateRating(rating, missed)
 		self[field] = (self[field] or 0) + 1
 		self:popUpScore(rating)
 	end
-	if self.stage and self.stage.psych then
-		require('funkin.backend.scripts.psych.rating').recalculate(self)
-	elseif self.scripts and self.scripts:call("onRecalculateRating") == Script.Event_Cancel then return end
+	if self.scripts and self.scripts:call("onRecalculateRating") == Script.Event_Cancel then return end
 	if self.scripts and self.scripts:call("preUpdateScore", missed == true) == Script.Event_Cancel then return end
 	if self.processingNoteHits then
 		self.ratingNeedsRecalc = true
@@ -1949,7 +1813,6 @@ end
 function PlayState:tryGameOver()
 	local event = self.scripts:event("onGameOver", Events.GameOver())
 	if not event.cancelled then
-		for key, value in pairs(self.psychGameOver or {}) do event[key] = value end
 		if self.buttons then self:remove(self.buttons) end
 
 		GameOverSubstate.characterName = event.characterName
@@ -2172,7 +2035,6 @@ function PlayState:endSong(skip)
 			PlayState.canFadeInReceptors = true
 			if not self.usedBotPlay then
 				Highscore.saveWeekScore(PlayState.storyWeekFile, PlayState.storyScore, self.songDifficulty)
-				if not PlayState.practiceMode then Psych.completeWeek(PlayState.storyWeekFile) end
 			end
 			PlayState.storyScore = 0
 

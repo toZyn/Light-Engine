@@ -1,20 +1,29 @@
--- Enable the library-addon addon before selecting this native mod.
-local ready=checkAddonDependencies({{id='library-addon',module='scene'}})
-if not ready then return end -- Report the dependency and omit this scene's callbacks.
-local Scene=require('addon:library-addon/scene')
-local compat=Script.createCompatibility(state,script)
-function onCreate()
- Scene.caption('libraryCaption','Reusable addon modules',{x=40,y=90})
- if state.camHUD then Scene.reveal('hud',.3) end
- doTweenX('librarySlide','libraryCaption',80,.4,'quadInOut')
+local ready = checkAddonDependencies({{id = 'library-addon', module = 'scene'}})
+if not ready then return end
+local Scene = require('addon:library-addon/scene')
+local label, slide
+
+function postCreate()
+ label = Scene.caption('Reusable addon modules', 40, 90)
+ Scene.reveal(.3)
+ slide = state.tween:tween(label, {x = 80}, .4)
 end
-function onUpdate(dt)
- setTextString('libraryCaption',('Song %.1fs'):format(Scene.timing.seconds(getSongPosition())))
+
+function update()
+ local music = game.sound.music
+ if label and music then
+  label.content = ('Song %.1fs'):format(Scene.timing.seconds(music.time * 1000))
+ end
 end
-function onBeatHit()
- doTweenAlpha('libraryBeat','libraryCaption',curBeat%2==0 and 1 or .6,.2)
+
+function beat(value)
+ if label then label.alpha = value % 2 == 0 and 1 or .6 end
 end
-function create() compat:forward('create') end
-function update(dt) compat:update(dt) end
-function beat(value) compat:forward('beat',value) end
-function leave() compat:dispose() end
+
+function leave()
+ if not label then return end
+ if slide then slide:cancel(); slide = nil end
+ state:remove(label)
+ label:destroy()
+ label = nil
+end

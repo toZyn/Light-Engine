@@ -300,7 +300,8 @@ function ModsState:reloadInfo(addons, tab)
 	self.banner:setGraphicSize(836)
 	self.banner:updateHitbox()
 
-	self.desc.content = meta.description
+	local format = md == Mods and Mods.getFormat(tab:getSelected(true))
+	self.desc.content = format and (format .. "\n" .. meta.description) or meta.description
 
 	local y = self.banner.y + self.banner.height + 10
 	local h = game.height - self.banner.height - 100

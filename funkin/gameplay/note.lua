@@ -102,7 +102,6 @@ function Note:loadSkinData(skinData, name, direction, noRgb)
 	-- adding 1 to nil then aborted the notefield update. Fall back to lane 0 so the
 	-- sprite is rebuilt sane instead of crashing the song.
 	direction = (tonumber(direction) or 0) + 1
-	noRgb = noRgb or skinData.psychDisableRgb
 	if not self.__shaderAnimations then
 		self.__shaderAnimations = table.new(0, 4)
 	else
@@ -172,16 +171,9 @@ local function loadSustainSkin(sprite, skin, kind, animation, direction)
 	Note.play(sprite, sprite.animation:has(name) and name or animation, true, nil, nil, true)
 end
 
-function Note:setSkin(skin)
-	if skin == self.skin then return end
-	local col = self.direction
-	-- `direction` must never be cleared. It used to be nilled for the duration of
-	-- the reload and restored afterwards, so a note whose direction was already
-	-- nil -- or a reload that raised part way -- left it nil for good. The note
-	-- then crashed the notefield update with
-	--   attempt to perform arithmetic on field 'direction' (a nil value)
-	-- and, when it survived, its sprite was rebuilt in the wrong lane, which is
-	-- what "malformed arrows that drift in a random direction" looked like.
+function Note:setSkin(skin, direction)
+	local col = direction or self.direction
+	if skin == self.skin and col == self.direction then return end
 	self.skin = skin
 
 	self:loadSkinData(skin, "notes", col, true)
@@ -203,7 +195,7 @@ function Note:setDirection(direction, force)
 	-- colour from the skin palette. It must run on a reload too (force), or every
 	-- note loses its shader and a live palette edit stops reaching new notes.
 	local data = self.skin.notes
-	if data and not data.disableRgb and not self.skin.psychDisableRgb and data.colors then
+	if data and not data.disableRgb and data.colors then
 		local color = data.colors[direction + 1]
 		self.__shaderAnimations.default = color and makeRGB(color) or nil
 	end
@@ -292,7 +284,8 @@ function Note:__render(camera)
 	local dir, time, target, speed, psx, psy, psz, prx, pry, prz = self.direction, self.time, self._targetTime, self.speed,
 		sc.x, sc.y, sc.z, rot.x, rot.y, rot.z
 
-	local par, nx, ny, nz, pos, rec, beat, mods = self.parent, px, py, pz, Note.toPos(time - target, speed)
+	local par, nx, ny, nz, pos, rec, beat, mods = self.parent,
+		px + (self.offsetX or 0), py + (self.offsetY or 0), pz, Note.toPos(time - target, speed)
 	Receptor.getDefaultValues(values)
 
 	if par then

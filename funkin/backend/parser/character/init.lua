@@ -4,7 +4,7 @@ local CharacterParser = {}
 
 local love = require(f .. "love")
 local vslice = require(f .. "vslice")
-local psych = require(f .. "psych")
+local legacy = require(f .. "legacy")
 local codename = require(f .. "codename")
 
 local FALLBACK_CHARS = {
@@ -70,7 +70,7 @@ function CharacterParser.getParser(data)
 	if data.version ~= nil then
 		return vslice
 	elseif data.image ~= nil and data.sprite == nil then
-		return psych
+		return legacy
 	elseif data.children ~= nil then
 		return codename
 	end

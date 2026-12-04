@@ -1,4 +1,3 @@
-local Psych = require "funkin.backend.modding.psych"
 local Difficulties = {}
 local indexCache = {}
 local cacheOwner
@@ -82,11 +81,6 @@ function Difficulties.forSong(song, declared)
   if name and name~='events' and name~='meta' and name~='metadata' then read(base..'charts/'..name,name) end
  end
  local slug=paths.formatToSongPath(song)
- local declaredByKey = {}
- for _,name in ipairs(normalize(declared)) do declaredByKey[Psych.difficultyKey(name)] = name end
- for _,name in ipairs(Psych.difficulties(slug)) do
-  add(declaredByKey[Psych.difficultyKey(name)] or name)
- end
  for _,file in ipairs(paths.getItems(base:sub(1,-2),'file','json')) do
   local name=file:match('^(.*)%.json$')
   if name then

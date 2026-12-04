@@ -246,18 +246,10 @@ function paths.clearCache(incoming)
 	collectgarbage()
 end
 
-local Psych = require "funkin.backend.modding.psych"
-
 function paths.getMods(key)
 	local root = Mods.root .. "/"
 	if Mods.currentMod then
-		root = root .. Mods.currentMod .. "/"
-		local native = root .. key
-		if Psych.root() and not paths.exists(native) then
-			local alias = Psych.alias(key)
-			if alias and paths.exists(root .. alias) then return root .. alias end
-		end
-		return native
+		return root .. Mods.currentMod .. "/" .. key
 	end
 	return "_"
 end

@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Enabled addons can identify mod formats in the Mods menu through a detector module.
+
+### Removed
+
+- Removed the legacy external-engine scripting bridge and its gameplay compatibility option.
+
 ## [0.8.0] - 2026-11-24
 
 ### Fixed

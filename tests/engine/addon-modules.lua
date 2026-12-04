@@ -112,9 +112,10 @@ return {attempt=state.flakyLoads}
    file(exampleRoot..'/library-addon/modules/'..name..'.lua',assert(love.filesystem.read('examples/library-addon/modules/'..name..'.lua')))
   end
   Addons.root=exampleRoot;Addons.all={{path='library-addon',active=true}}
+  state.tween = Tween.new()
   local example=Script('examples/addon-consumer-mod/data/scripts/library-scene.lua',false,true,true)
   assert(example.chunk and not example.closed,'addon consumer failed to load')
-  example:call('create');example:call('update',.1);example:call('beat',2);example:call('leave')
+  example:call('postCreate');example:call('update',.1);example:call('beat',2);example:call('leave')
   assert(next(example.__failedfunc)==nil,'addon consumer callback failed');example:close()
   assert(#state.members==0,'addon consumer left scene objects behind')
   Addons.all={}

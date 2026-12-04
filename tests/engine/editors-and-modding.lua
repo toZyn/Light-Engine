@@ -646,7 +646,7 @@ end)
 check("Psych events.json envelope, stage defaultZoom, and character sing_duration parse cleanly", function()
 	local vanillaChart = require "funkin.backend.parser.chart.vanilla"
 	local stageParser = require "funkin.backend.parser.stage"
-	local psychChar = require "funkin.backend.parser.character.psych"
+	local psychChar = require "funkin.backend.parser.character.legacy"
 
 	-- 1. Psych events.json {"song": {"events": [...]}} + inline chart events deduplicated & merged
 	local rawChart = {
@@ -689,14 +689,6 @@ check("Psych events.json envelope, stage defaultZoom, and character sing_duratio
 	assert(psychEvCount == 3, "Expected 3 merged/deduplicated Psych events, got " .. tostring(psychEvCount))
 	assert(parsed.notes.player[1].k == "alt", "Alt Animation noteType must normalize to 'alt'")
 	assert(parsed.notes.player[2].k == "No Animation", "No Animation noteType must remain inspectable")
-
-	local section = rawChart.song.notes[1]
-	section.gfSection, section.altAnim = true, true
-	section.sectionNotes[3] = {900, 4, 0, "Custom Type"}
-	local psychNotes = vanillaChart.parse(rawChart, externalEvents, nil, "hard", {psychLayout = true}).notes
-	assert(psychNotes.player[1].k == "Alt Animation" and psychNotes.player[1].gf)
-	assert(psychNotes.enemy[1].k == "Custom Type" and not psychNotes.enemy[1].gf)
-	assert(psychNotes.enemy[1].animSuffix == "-alt")
 
 	-- 2. Stage defaultZoom
 	local st = stageParser.getParser({defaultZoom = 0.67, boyfriend = {770, 100}, opponent = {100, 99}}).parse({
@@ -854,3 +846,38 @@ end)
 
 
 
+
+check("addon mod format detectors follow addon priority and activation", function()
+	local oldRoot, oldAddons = Addons.root, Addons.all
+	local oldSettings = game.save.data.addons
+	local oldBind = game.save.bind
+	Addons.root, Addons.all = "addon-format-test", {}
+	game.save.data.addons = {order = {"first", "second"}, active = {first = true, second = true}}
+	game.save.bind = function() return true end
+
+	local ok, err = xpcall(function()
+		local function write(id, label)
+			local root = Addons.root .. "/" .. id
+			assert(love.filesystem.createDirectory(root .. "/modules"))
+			assert(love.filesystem.write(root .. "/meta.json", '{"modDetector":"detect"}'))
+			assert(love.filesystem.write(root .. "/modules/detect.lua",
+				("function detectModFormat(root) if root == 'test/foreign' then return %q end end"):format(label)))
+		end
+		write("first", "First format")
+		write("second", "Second format")
+		Addons.reload()
+		assert(Addons.describeMod("test/foreign") == "First format")
+		assert(Addons.describeMod("test/native") == nil)
+		Addons.setState(Addons.all[1], false)
+		assert(Addons.describeMod("test/foreign") == "Second format")
+		Addons.setState(Addons.all[1], true)
+		Addons.move(Addons.all[1], 1)
+		assert(Addons.describeMod("test/foreign") == "Second format")
+	end, debug.traceback)
+
+	Addons.root, Addons.all = oldRoot, oldAddons
+	game.save.data.addons = oldSettings
+	game.save.bind = oldBind
+	Addons.invalidateModFormats()
+	assert(ok, err)
+end)

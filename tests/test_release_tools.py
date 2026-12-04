@@ -152,7 +152,7 @@ class ReleaseToolsTests(unittest.TestCase):
             self.assertEqual((bundle_dir / "Light Engine.exe").read_bytes(), b"MZfake")
             self.assertTrue((bundle_dir / "tools/create_mod.py").is_file())
             self.assertTrue((bundle_dir / "docs/crear-mods.md").is_file())
-            self.assertTrue((bundle_dir / "examples/compat-mod/meta.json").is_file())
+            self.assertTrue((bundle_dir / "examples/beat-meter-mod/meta.json").is_file())
 
 
 if __name__ == "__main__":
